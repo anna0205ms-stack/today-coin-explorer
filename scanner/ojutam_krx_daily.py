@@ -11,6 +11,7 @@ OUT = ROOT / "outputs" / "ojutam"
 HISTORY = ROOT / "history" / "ojutam_snapshots.json"
 KST = timezone(timedelta(hours=9))
 LETTERS = "ABCDEFG"
+SCAN_FRAMES = {}
 LIQUIDITY_STATS = {"total": 0, "eligible": 0, "excluded": 0, "strong": 0, "normal": 0}
 INFO = {
     "A": ("#ff8297", "급등 후 첫 눌림", "강한 상승 → 첫 눌림 → 전고점 재도전 후보"),
@@ -131,7 +132,8 @@ def analyze_one(code,name,market,df):
         out.append(row_base(code,name,market,"F",score,INFO["F"][2],f"90일 저점 대비 {rise90:.0f}% 상승 · 과거 매물대까지 {dist:+.1f}%",{"recent_high":high120,"historical_supply":hh},d))
     # G: first weekly EMA50 touch from above after a clean separation
     try:
-        wk=d[["Open","High","Low","Close","Volume"]].resample("W-FRI").agg(
+        # 주봉 64개가 필요하므로 280일로 자르기 전의 전체 일봉을 쓴다.
+        wk=df[["Open","High","Low","Close","Volume"]].resample("W-FRI").agg(
             {"Open":"first","High":"max","Low":"min","Close":"last","Volume":"sum"}
         ).dropna()
         if len(wk)>=64:
@@ -213,7 +215,7 @@ def nav(active):
     return f'<nav class="nav"><a class="{"on" if active=="home" else ""}" href="index.html">메인 대시보드</a><details class="drop"><summary>오늘의 전체 스캔 ▾</summary><div><a href="scan.html">전체 보기</a>{scans}</div></details><details class="drop"><summary>훈련소 ▾</summary><div>{trains}</div></details><a class="{"on" if active=="watch" else ""}" href="watchlist.html">관심종목 추적</a><a class="{"on" if active=="history" else ""}" href="history.html">날짜별 기록</a></nav>'
 
 def shell(title,body,active,date,generated):
-    js='''<script>function pins(){try{return JSON.parse(localStorage.getItem("ojutamPins")||"[]")}catch(e){return []}}function togglePin(c,b){let p=pins();p=p.includes(c)?p.filter(x=>x!==c):[...p,c];localStorage.setItem("ojutamPins",JSON.stringify(p));if(b)b.textContent=p.includes(c)?"★":"☆"}document.addEventListener("DOMContentLoaded",()=>{let p=pins();document.querySelectorAll(".star").forEach(b=>b.textContent=p.includes(b.dataset.code)?"★":"☆")})</script>'''
+    js='''<script>function pins(){try{return JSON.parse(localStorage.getItem("ojutamPins")||"[]")}catch(e){return []}}function togglePin(c,b){let p=pins();p=p.includes(c)?p.filter(x=>x!==c):[...p,c];localStorage.setItem("ojutamPins",JSON.stringify(p));if(b)b.textContent=p.includes(c)?"★":"☆"}document.addEventListener("DOMContentLoaded",()=>{const drops=[...document.querySelectorAll(".drop")],place=d=>{const m=d.querySelector(":scope>div");if(!matchMedia("(max-width:760px)").matches){m.style.cssText="";return}const r=d.querySelector("summary").getBoundingClientRect(),top=Math.max(8,r.bottom+4);m.style.top=top+"px";m.style.left=Math.max(12,Math.min(r.left,innerWidth-182))+"px";m.style.maxHeight=Math.max(160,innerHeight-top-12)+"px";m.style.overflowY="auto"};drops.forEach(d=>d.addEventListener("toggle",()=>{if(d.open){drops.forEach(x=>{if(x!==d)x.open=false});place(d)}}));addEventListener("scroll",()=>drops.forEach(d=>{if(d.open&&matchMedia("(max-width:760px)").matches)d.open=false}),{passive:true});document.addEventListener("click",e=>drops.forEach(d=>{if(!d.contains(e.target))d.open=false}));let p=pins();document.querySelectorAll(".star").forEach(b=>b.textContent=p.includes(b.dataset.code)?"★":"☆")})</script>'''
     return f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>{esc(title)} · 오늘의 주식 탐험대</title><style>{css()}</style></head><body><div class="wrap"><header class="mast"><a class="brand" href="index.html"><img src="../assets/sukdol-stage.webp"><div><h1>오늘의 주식 <span>탐험대</span></h1><p class="sub">한국주식 차트를 탐험하고, 볼 만한 모양을 발견하세요.</p></div></a><div class="time">데이터 기준일<b>{date}</b>최근 업데이트<b>{generated}</b></div></header>{nav(active)}{body}</div>{js}</body></html>'
 
 def chart_svg(rows,width=820,height=390,count=180,levels=None):
