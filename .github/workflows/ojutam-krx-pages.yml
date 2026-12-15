@@ -121,7 +121,7 @@ jobs:
               is_us=bool(rel.parts and rel.parts[0]=='us')
               if 'Published by JIWON' not in text:
                   missing.append(str(p))
-              if 'OJU LAB' not in text or 'Revision 12' not in text:
+              if 'OJU LAB' not in text or not __import__('re').search(r'Revision \d+', text):
                   wrong_footer.append(str(p))
               expected='NASDAQ 휴장일' if is_us else 'KRX 휴장일'
               if 'OJUTAM-MARKET-CALENDAR:START' not in text or expected not in text:
