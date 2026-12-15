@@ -57,15 +57,3 @@ class PatternGTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class KakaoMessage(unittest.TestCase):
-    def test_top5_dedupes_and_fits_limit(self):
-        import sys
-        sys.path.insert(0, str(ROOT / "scanner")) if "ROOT" in globals() else None
-        import ojutam_kakao as k
-        rows = [{"code": str(i % 7), "name": "가나다라마바", "type": "A", "score": 9 - i * 0.1, "trade_plan": {"status": "진입 검토"}} for i in range(12)]
-        top = k.top5(rows)
-        self.assertEqual(len(top), 5)
-        self.assertEqual(len({r["code"] for r in top}), 5)
-        self.assertLessEqual(len(k.message("국장", {"market_date": "2026-12-15"}, top)), 200)

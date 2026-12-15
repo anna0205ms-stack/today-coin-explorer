@@ -15,7 +15,6 @@ on:
       - "scanner/ojutam_krx_source.py"
       - "scanner/ojutam_session.py"
       - "scanner/ojutam_home.py"
-      - "scanner/ojutam_kakao.py"
       - "scanner/ojutam_trade_logic.py"
       - "scanner/ojutam_trade_tracker_ui.py"
       - "scanner/ojutam_trade_tracker_chart.py"
@@ -141,22 +140,12 @@ jobs:
           assert not chart_missing, 'trade tracker chart missing: ' + ', '.join(chart_missing)
           print(f'verified tracker charts + holiday notice + OJU LAB footer on all {len(pages)} OJUTAM pages; tracker on {len(tracker_pages)} pages')
           PY
-      - name: Send OJUTAM Kakao alert
-        continue-on-error: true
-        env:
-          KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
-          KAKAO_REFRESH_TOKEN: ${{ secrets.KAKAO_REFRESH_TOKEN }}
-          KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
-        run: |
-          if [ -z "$KAKAO_REST_API_KEY" ] || [ -z "$KAKAO_REFRESH_TOKEN" ]; then exit 0; fi
-          python scanner/ojutam_kakao.py
       - name: Persist latest OJUTAM output
         run: |
           set -e
           git config user.name "OJUTAM Scanner"
           git config user.email "ojutam-scanner@users.noreply.github.com"
           git add outputs/ojutam/ history/ojutam_snapshots.json history/ojutam_us_snapshots.json history/ojutam_signals.json history/ojutam_us_signals.json
-          if [ -f history/ojutam_kakao_state.json ]; then git add history/ojutam_kakao_state.json; fi
           if git diff --cached --quiet; then
             echo "No OJUTAM output changes"
           else
