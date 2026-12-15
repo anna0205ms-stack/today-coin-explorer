@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -53,6 +54,66 @@ class PatternGTests(unittest.TestCase):
         close[-5:] = np.linspace(close[-6], wk, 6)[1:]
         df = pd.DataFrame({"Open": close, "High": close * 1.005, "Low": close * .995, "Close": close, "Volume": 1e6, "Amount": 1e10}, idx)
         self.assertIn("G", [x["type"] for x in app.analyze_one("000001", "t", "KOSPI", df)])
+
+
+HOLD_JS = Path(__file__).resolve().parents[1] / "scanner" / "ojutam_home_hold.js"
+
+
+def run_node(expr: str):
+    code = f"const OH=require({json.dumps(str(HOLD_JS))});console.log(JSON.stringify({expr}))"
+    return json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout)
+
+
+class HoldingTests(unittest.TestCase):
+    def test_verdict_follows_the_locked_plan(self):
+        h = '{stop:100,target:120}'
+        self.assertEqual(run_node(f"[OH.verdict({h},120),OH.verdict({h},100),OH.verdict({h},110),OH.verdict({h},null),OH.verdict({{stop:100,target:120,sold:{{px:1}}}},130)]"), ["target", "stop", "ok", "none", "none"])
+
+    def test_plan_change_needs_a_reason_and_is_logged(self):
+        out = run_node("(()=>{const h={stop:100,target:120,changes:[]};return [OH.changePlan(h,{stop:90},'  ',1),OH.changePlan(h,{stop:90},'눌림 확인',2),h.stop,h.changes.length,h.changes[0].reason]})()")
+        self.assertEqual(out, [False, True, 90, 1, "눌림 확인"])
+
+    def test_loosened_stop_is_flagged_against_the_original(self):
+        out = run_node("(()=>{const h={stop:100,target:120,planStop:100,planTarget:120,changes:[]};OH.changePlan(h,{stop:90},'r',1);return OH.drift(h)})()")
+        self.assertEqual(out, ["손절을 내렸어요"])
+
+    def test_sale_records_plan_versus_actual(self):
+        out = run_node("[OH.sellKind({stop:100,target:120},121),OH.sellKind({stop:100,target:120},99),OH.sellKind({stop:100,target:120},110)]")
+        self.assertEqual(out, ["목표에서 팔았어요", "손절에서 팔았어요", "계획 밖에서 팔았어요"])
+
+    def test_agent_text_lists_every_holding_and_keeps_plan_fixed(self):
+        text = run_node("OH.agentText([{code:'028050',name:'삼성E&A',buy:64500,stop:62045,target:67700},{code:'005930',name:'삼성전자',buy:70000,stop:66500,target:77000}],'2026-12-16',false)")
+        for part in ("[오주탐 보유 2026-12-16]", "삼성E&A 028050", "62,045원", "67,700원", "삼성전자 005930", "손절·목표는 바꾸지 마", "팔았음"):
+            self.assertIn(part, text)
+
+    def test_sold_holdings_are_left_out_of_agent_text(self):
+        text = run_node("OH.agentText([{code:'A',name:'가',buy:1,stop:1,target:2,sold:{px:2}}],'2026-12-16',false)")
+        self.assertEqual(text, "")
+
+
+class HomePageTests(unittest.TestCase):
+    def fixture(self):
+        bars = [[f"2026-12-{d:02d}", 100, 101, 99, 100 + d % 3, 1000] for d in range(1, 31)]
+        row = {"code": "000001", "name": "테스트", "type": "A", "score": 80, "trial_score": 70, "reason": "r",
+               "trade_plan": {"status": "진입 검토", "current": 100.0, "stop": 95.0, "target1": 110.0, "rr1": 2.0}, "charts": {"day": bars}}
+        data = {"candidates": [row], "market_date": "2026-12-16", "generated_at": "x"}
+        return data, home.best_by_code(data["candidates"]), row
+
+    def test_card_is_a_one_line_summary_that_opens(self):
+        data, best, row = self.fixture()
+        html = home.card(row, data, None, False, {"A": "눌림"})
+        self.assertTrue(html.startswith("<details"))
+        self.assertIn("<summary", html)
+        self.assertIn('data-buy="000001"', html)
+        self.assertLess(html.index("</summary>"), html.index("oh-spark"))
+
+    def test_page_carries_prices_for_holding_check_and_keeps_the_cat(self):
+        data, best, row = self.fixture()
+        page = home.home_html(data, {"kospi": {"D": {"rows": [{"time": "2026-12-15", "close": 100}, {"time": "2026-12-16", "close": 101}]}}}, {"days": {}, "summary": {}}, "kr", {"A": "눌림"})
+        self.assertIn("data-prices=", page)
+        self.assertIn('id="oh-hold"', page)
+        self.assertIn('<img class="oh-cat"', page)
+        self.assertIn("ojutamHoldingsKR", page)
 
 
 if __name__ == "__main__":
