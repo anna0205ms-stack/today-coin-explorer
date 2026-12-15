@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scanner"))
 import ojutam_krx_daily as app
 import ojutam_home as home
 import ojutam_session as session
+import release_footer
 
 
 class SessionTests(unittest.TestCase):
@@ -114,6 +115,16 @@ class HomePageTests(unittest.TestCase):
         self.assertIn('id="oh-hold"', page)
         self.assertIn('<img class="oh-cat"', page)
         self.assertIn("ojutamHoldingsKR", page)
+
+
+class ReleaseFooterTests(unittest.TestCase):
+    def test_oju_history_records_this_update_as_the_newest_revision(self):
+        cfg = release_footer.HISTORY["oju"]
+        newest = cfg["entries"][0]
+        self.assertEqual(cfg["revision"], 13)
+        self.assertEqual((newest[0], newest[1]), ("2026-12-16", "R13"))
+        self.assertIn("샀어요", newest[2])
+        self.assertIn("Revision 13", release_footer.block("oju"))
 
 
 if __name__ == "__main__":
