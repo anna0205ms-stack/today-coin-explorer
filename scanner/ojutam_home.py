@@ -1,0 +1,304 @@
+"""오주탐 첫 화면(국장·미장)을 만들고, 매일의 후보를 기록해 점수별 성적을 쌓는다.
+
+스캔이 끝난 뒤 실행한다. 입력: scan_data.json, prices.json, index_timeframes.json
+기록: history/ojutam_signals.json, history/ojutam_us_signals.json
+"""
+from __future__ import annotations
+
+import html
+import json
+import re
+from datetime import date as Date
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "outputs" / "ojutam"
+HORIZON = 10        # 성적을 재는 거래일 수
+TOP_N = 10          # 점수별 상위 몇 종목을 비교할지
+KEEP_DAYS = 16      # 종목별 기록을 남기는 날 수. 더 오래된 날은 평균만 남긴다.
+DESIGN = ("2026-10-29", "2026-12-11")  # 실험 점수를 만들 때 쓴 국장 기간. 성적 비교에서 뺀다.
+START, END = "<!-- OJUTAM-HOME:START -->", "<!-- OJUTAM-HOME:END -->"
+ENTRY = "진입 검토"
+MARKETS = {
+    "kr": {"dir": OUT, "signals": ROOT / "history" / "ojutam_signals.json",
+           "indices": (("kospi", "코스피"), ("kosdaq", "코스닥"))},
+    "us": {"dir": OUT / "us", "signals": ROOT / "history" / "ojutam_us_signals.json",
+           "indices": (("us100", "나스닥100"), ("dxy", "달러지수"))},
+}
+
+
+def esc(value) -> str:
+    return html.escape(str(value))
+
+
+def load(path: Path, default):
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
+
+
+# ---------- 기록과 성적 ----------
+
+def best_by_code(candidates: list) -> dict:
+    """한 종목이 여러 유형에 걸리면 기존 점수가 가장 높은 유형 하나만 쓴다."""
+    best = {}
+    for row in candidates:
+        if row["code"] not in best or row["score"] > best[row["code"]]["score"]:
+            best[row["code"]] = row
+    return best
+
+
+def record(signals: dict, day: str, best: dict) -> None:
+    """그날의 판단을 남긴다. 같은 날 다시 스캔하면 마지막 값으로 바꾼다."""
+    signals["days"][day] = {
+        code: {"t": r["type"], "s": r["score"], "n": r.get("trial_score"), "st": r["trade_plan"]["status"]}
+        for code, r in best.items()
+    }
+
+
+def settle(signals: dict, prices: dict) -> None:
+    """HORIZON 거래일이 지난 기록에 수익률(%)을 채우고, 오래된 날은 평균으로 줄인다."""
+    for day, rows in signals["days"].items():
+        for code, row in rows.items():
+            if "r" in row:
+                continue
+            bars = prices.get(code) or []
+            at = next((i for i, bar in enumerate(bars) if bar[0] == day), None)
+            if at is not None and at + HORIZON < len(bars) and bars[at][3]:
+                row["r"] = round((bars[at + HORIZON][3] / bars[at][3] - 1) * 100, 2)
+        result = summarize(rows)
+        if result:
+            signals["summary"][day] = result
+    for old in sorted(signals["days"])[:-KEEP_DAYS]:
+        del signals["days"][old]
+
+
+def mean(values):
+    values = [v for v in values if v is not None]
+    return sum(values) / len(values) if values else None
+
+
+def top_mean(rows: list, key: str):
+    ranked = sorted((r for r in rows if r.get(key) is not None), key=lambda r: -r[key])[:TOP_N]
+    return mean(r["r"] for r in ranked)
+
+
+def summarize(rows: dict) -> dict | None:
+    done = [r for r in rows.values() if "r" in r]
+    if not done or len(done) < len(rows) * 0.5:
+        return None
+    result = {"all": mean(r["r"] for r in done), "old": top_mean(done, "s"), "new": top_mean(done, "n")}
+    return {k: None if v is None else round(v, 2) for k, v in result.items()}
+
+
+def performance(signals: dict, market: str) -> dict:
+    """날마다 평균을 낸 뒤 날짜끼리 평균한다. 후보가 많은 날에 성적이 쏠리지 않게 한다."""
+    every = [v for v in signals["summary"].values() if v["old"] is not None]
+    fair = [v for d, v in signals["summary"].items()
+            if v["new"] is not None and v["old"] is not None and not (market == "kr" and DESIGN[0] <= d <= DESIGN[1])]
+    pick = lambda items, key: mean(i[key] for i in items)
+    return {"days": len(every), "all": pick(every, "all"), "old": pick(every, "old"),
+            "fair_days": len(fair), "fair_all": pick(fair, "all"), "fair_old": pick(fair, "old"), "fair_new": pick(fair, "new")}
+
+
+def changes(signals: dict, day: str) -> dict | None:
+    before = [d for d in sorted(signals["days"]) if d < day]
+    if not before:
+        return None
+    prev, now = signals["days"][before[-1]], signals["days"][day]
+    both = prev.keys() & now.keys()
+    return {"date": before[-1], "prev": prev,
+            "up": sum(now[c]["st"] == ENTRY != prev[c]["st"] for c in both),
+            "down": sum(prev[c]["st"] == ENTRY != now[c]["st"] for c in both),
+            "new": len(now.keys() - prev.keys()), "out": len(prev.keys() - now.keys())}
+
+
+# ---------- 화면 ----------
+
+def money(value, us: bool) -> str:
+    if value is None:
+        return "-"
+    return f"${value:,.2f}" if us else f"{value:,.0f}"
+
+
+def signed(value) -> str:
+    return "-" if value is None else f"{value:+.1f}%"
+
+
+def day_label(day: str) -> str:
+    d = Date.fromisoformat(day)
+    return f"{d.month}/{d.day}({'월화수목금토일'[d.weekday()]})"
+
+
+def market_block(frames: dict, names) -> str:
+    facts = []
+    for key, label in names:
+        rows = (frames.get(key) or {}).get("D", {}).get("rows") or []
+        if len(rows) >= 2:
+            facts.append((label, rows[-1]["close"], (rows[-1]["close"] / rows[-2]["close"] - 1) * 100, str(rows[-1]["time"])[:10]))
+    if not facts:
+        return ""
+    label, _, change, _ = facts[0]
+    tone, title = "calm", f"{label} {change:+.2f}%"
+    if change <= -2:
+        tone, title = "warn", f"{label} {change:+.2f}%, 크게 내린 날이에요"
+    elif change >= 2:
+        tone, title = "hot", f"{label} {change:+.2f}%, 크게 오른 날이에요"
+    note = {"warn": "아래 후보는 다음 거래일에 지지를 확인한 뒤 보세요.", "hot": "급하게 따라가기보다 매수구간을 먼저 확인하세요.", "calm": "시장 흐름을 먼저 보고 후보를 살펴보세요."}[tone]
+    line = " · ".join(f"{n} {v:,.2f} ({c:+.2f}%)" for n, v, c, _ in facts)
+    return f'<section class="oh-market {tone}"><small>시장 먼저 · {day_label(facts[0][3])}</small><h2>{esc(title)}</h2><p>{esc(line)}</p><p>{note}</p></section>'
+
+
+def spark(row: dict) -> str:
+    plan = row["trade_plan"]
+    closes = [float(b[4]) for b in row["charts"]["day"][-60:]]
+    lines = [(plan.get("target1"), "t"), (plan.get("stop"), "s")]
+    values = closes + [v for v, _ in lines if v]
+    low, high = min(values), max(values)
+    y = lambda v: round(4 + (high - v) / max(high - low, 1e-9) * 56, 1)
+    path = " ".join(f"{'M' if i == 0 else 'L'}{i * 120 / max(len(closes) - 1, 1):.1f} {y(v)}" for i, v in enumerate(closes))
+    guides = "".join(f'<line class="{c}" x1="0" x2="120" y1="{y(v)}" y2="{y(v)}"/>' for v, c in lines if v)
+    return f'<svg class="oh-spark" viewBox="0 0 120 64" preserveAspectRatio="none" role="img" aria-label="최근 60일 종가와 손절·1차 목표선">{guides}<path d="{path}"/></svg>'
+
+
+def star_snapshot(row: dict, data: dict) -> str:
+    """별표를 누른 순간의 계획. trade_tracker.js의 snapOf와 같은 모양이어야 한다."""
+    p = row["trade_plan"]
+    plan = {"current": p.get("current"), "status": p["status"], "remain": p.get("remain") or "현재 구조 확인", "reason": p.get("reason") or row["reason"],
+            "average": p.get("average_entry"), "stop": p.get("stop"), "t1": p.get("target1"), "t2": p.get("target2"), "t3": p.get("extension"), "rr": p.get("rr1")}
+    return esc(json.dumps({"code": row["code"], "name": row["name"], "type": row["type"], "score": row["score"],
+                           "marketDate": data["market_date"], "generatedAt": data["generated_at"], "plan": plan}, ensure_ascii=False))
+
+
+def card(row: dict, data: dict, prev: dict | None, us: bool, names: dict) -> str:
+    plan, code = row["trade_plan"], row["code"]
+    status = plan["status"]
+    if prev is None:
+        diff, fresh = status, False
+    elif code not in prev:
+        diff, fresh = f"새로 발견 · {status}", True
+    elif prev[code]["st"] != status:
+        diff, fresh = f"{prev[code]['st']} → {status}", True
+    else:
+        diff, fresh = f"직전과 같음 · {status}", False
+    bars = row["charts"]["day"]
+    change = (float(bars[-1][4]) / float(bars[-2][4]) - 1) * 100
+    trial = row.get("trial_score")
+    rr = plan.get("rr1")
+    symbol = f"{'NASDAQ' if us else 'KRX'}%3A{esc(code)}"
+    return f'''<article class="oh-card"><div class="oh-top"><div><small class="{'fresh' if fresh else ''}">{esc(diff)}</small><h3>{esc(row["name"])}</h3><span>{esc(code)} · {row["type"]}형 {esc(names[row["type"]])}</span></div><div class="oh-px"><b>{money(plan.get("current"), us)}{"" if us else "원"}</b><span class="{'up' if change >= 0 else 'dn'}">{change:+.1f}%</span></div></div>
+{spark(row)}<p>{esc(row["reason"])}</p>
+<dl><div><dt>손절</dt><dd class="dn">{money(plan.get("stop"), us)}</dd></div><div><dt>1차 목표</dt><dd class="up">{money(plan.get("target1"), us)}</dd></div><div><dt>손익비</dt><dd>{"-" if rr is None else f"{rr:.2f}R"}</dd></div><div><dt>기존 점수</dt><dd>{row["score"]}</dd></div><div><dt>실험 점수</dt><dd>{"보류" if trial is None else trial}</dd></div></dl>
+<div class="oh-act"><button type="button" data-home-star="{esc(code)}" data-snap="{star_snapshot(row, data)}" aria-pressed="false">☆ 추적하기</button><a href="https://www.tradingview.com/chart/?symbol={symbol}" target="_blank" rel="noopener">트레이딩뷰</a></div></article>'''
+
+
+def five_block(best: dict, data: dict, change: dict | None, us: bool, names: dict) -> str:
+    prev = change["prev"] if change else None
+    def ranked(key):
+        rows = [r for r in best.values() if r.get(key) is not None]
+        return sorted(rows, key=lambda r: (-r[key], -r["score"], r["code"]))[:5]
+    cards = lambda key: "".join(card(r, data, prev, us, names) for r in ranked(key)) or '<p class="oh-empty">오늘은 조건에 맞는 종목이 없어요.</p>'
+    return f'''<section class="oh-five"><div class="oh-head"><div><h2>오늘 볼 5개</h2><p>점수가 높은 순서예요. 매수 신호가 아니에요.</p></div><div class="oh-switch" role="group" aria-label="점수 기준"><button type="button" data-home-list="old" aria-pressed="true">기존 점수</button><button type="button" data-home-list="new" aria-pressed="false">실험 점수</button></div></div><div class="oh-grid" data-list="old">{cards("score")}</div><div class="oh-grid" data-list="new" hidden>{cards("trial_score")}</div></section>'''
+
+
+def change_block(change: dict | None) -> str:
+    if not change:
+        return ""
+    cells = ((change["up"], "진입 검토로 올라옴", "up"), (change["down"], "진입 검토에서 내려감", "dn"), (change["new"], "새로 발견", ""), (change["out"], "후보에서 빠짐", "mute"))
+    body = "".join(f'<div><b class="{c}">{n}</b><span>{t}</span></div>' for n, t, c in cells)
+    return f'<section><h2>직전 기록과 달라진 점</h2><p class="oh-note">{day_label(change["date"])} 스캔과 비교했어요.</p><div class="oh-diff">{body}</div></section>'
+
+
+def bars_html(items) -> str:
+    peak = max([abs(v) for _, v in items if v is not None] + [1])
+    out = []
+    for label, value in items:
+        if value is None:
+            continue
+        width = abs(value) / peak * 50
+        left = 50 if value >= 0 else 50 - width
+        tone = "up" if value >= 0 else "dn"
+        out.append(f'<div class="oh-bar"><span>{label}</span><i><em class="{tone}" style="left:{left:.1f}%;width:{width:.1f}%"></em></i><b class="{tone}">{signed(value)}</b></div>')
+    return "".join(out)
+
+
+def score_block(perf: dict) -> str:
+    if not perf["days"]:
+        return f'<section class="oh-perf"><h2>이 스캐너, 얼마나 맞았나</h2><p class="oh-note">{HORIZON}거래일이 지난 기록이 생기면 여기에 성적이 나와요.</p></section>'
+    first = f'<p class="oh-note">{perf["days"]}일치 기록의 {HORIZON}거래일 뒤 평균 수익률</p>' + bars_html((("전체 후보", perf["all"]), (f"기존 상위 {TOP_N}", perf["old"])))
+    second = ""
+    if perf["fair_days"]:
+        ahead = perf["fair_new"] > perf["fair_old"]
+        verdict = "실험 점수가 앞서지만 기간이 짧아 더 지켜봐야 해요." if ahead else "실험 점수가 기존보다 낮아요. 참고만 하세요."
+        second = f'<h3>실험 점수 비교</h3><p class="oh-note">점수를 만들 때 쓰지 않은 {perf["fair_days"]}일 · {verdict}</p>' + bars_html((("전체 후보", perf["fair_all"]), (f"기존 상위 {TOP_N}", perf["fair_old"]), (f"실험 상위 {TOP_N}", perf["fair_new"])))
+    return f'<section class="oh-perf"><h2>이 스캐너, 얼마나 맞았나</h2>{first}{second}<p class="oh-note">수수료·세금 제외. 과거 성적이 앞으로의 수익을 보장하지 않아요.</p></section>'
+
+
+CSS = """<style id="ojutam-home-style">
+.oh{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;margin-bottom:24px;word-break:keep-all}.oh-main{flex:999 1 560px;min-width:0;display:grid;gap:20px}.oh-side{flex:1 1 300px;min-width:0;display:grid;gap:20px}.oh h2{margin:0;font-size:19px;line-height:1.35}.oh p{margin:0}.oh .up{color:#2be08f}.oh .dn{color:#ff8c98}.oh .mute{color:#9db5a8}.oh-note{margin:4px 0 10px!important;color:#9db5a8;font-size:13px;line-height:1.5}
+.oh-market{padding:16px;border:1px solid #1d3a2c;border-radius:16px;background:#0c1812;display:grid;gap:6px;font-size:15px}.oh-market small{font-weight:700;font-size:13px;color:#9db5a8}.oh-market.warn{border-color:#6b4a1c;background:#1c1508;color:#e5d6bc}.oh-market.warn small,.oh-market.hot small{color:#ffc266}.oh-market h2{color:#eaf5ee}
+.oh-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}.oh-head p{color:#9db5a8;font-size:13px;margin-top:4px}.oh-switch{display:flex;gap:4px;padding:4px;border:1px solid #1d3a2c;border-radius:12px}.oh-switch button{min-height:44px;padding:0 14px;border:0;border-radius:9px;background:transparent;color:#9db5a8;font:600 14px/1 inherit;font-family:inherit;cursor:pointer}.oh-switch button[aria-pressed=true]{background:#143524;color:#eaf5ee}.oh-switch small{color:#ffc266;font-size:12px}
+.oh-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px}.oh-grid[hidden]{display:none}.oh-card{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid #1d3a2c;border-radius:16px;background:#0c1812;min-width:0}.oh-top{display:flex;justify-content:space-between;gap:12px}.oh-top>div:first-child{min-width:0}.oh-top small{font-size:13px;font-weight:700;color:#9db5a8}.oh-top small.fresh{color:#2be08f}.oh-top h3{margin:2px 0 0;font-size:18px;line-height:1.3;overflow-wrap:anywhere}.oh-top span{font-size:13px;color:#9db5a8}.oh-px{text-align:right;white-space:nowrap}.oh-px b{display:block;font-size:17px}.oh-px .up{color:#2be08f}.oh-px .dn{color:#ff8c98}
+.oh-spark{display:block;width:100%;height:72px}.oh-spark path{fill:none;stroke:#eaf5ee;stroke-width:1.6;vector-effect:non-scaling-stroke}.oh-spark line{stroke-dasharray:3 3;vector-effect:non-scaling-stroke}.oh-spark .t{stroke:#2be08f}.oh-spark .s{stroke:#ff8c98}.oh-card>p{font-size:14px;line-height:1.5}.oh dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;margin:auto 0 0}.oh dt{font-size:12px;color:#9db5a8}.oh dd{margin:0;font-size:15px;font-weight:700}.oh-act{display:grid;grid-template-columns:1fr 1fr;gap:8px}.oh-act button,.oh-act a{min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #1d3a2c;border-radius:10px;background:transparent;color:#eaf5ee;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}.oh-act button[aria-pressed=true]{border-color:#8b6c12;color:#ffd166}
+.oh-diff{display:grid;grid-template-columns:1fr 1fr;gap:8px}.oh-diff div{padding:12px;border:1px solid #1d3a2c;border-radius:14px;background:#0c1812}.oh-diff b{display:block;font-size:25px;line-height:1.1}.oh-diff span{font-size:13px;color:#9db5a8}.oh-perf{padding:16px;border:1px solid #1d3a2c;border-radius:16px;background:#0c1812}.oh-perf h3{margin:18px 0 0;font-size:15px}.oh-perf h3 small{color:#ffc266;font-size:13px}.oh-perf>p:last-child{margin:14px 0 0!important}.oh-bar{display:grid;grid-template-columns:108px 1fr 56px;gap:8px;align-items:center;margin-top:9px;font-size:13px}.oh-bar i{position:relative;height:12px;border-radius:3px;background:#10241a}.oh-bar em{position:absolute;top:0;bottom:0;border-radius:3px}.oh-bar em.up{background:#2be08f}.oh-bar em.dn{background:#ff8c98}.oh-bar b{text-align:right}
+.oh-cta{min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#2be08f;color:#04130b!important;font-size:16px;font-weight:800}.oh-tv{display:flex;min-height:44px;align-items:center;justify-content:center;margin-top:8px;border:1px solid #1d3a2c;border-radius:12px;font-size:14px;font-weight:600}.oh-foot{color:#9db5a8;font-size:13px;line-height:1.5}.oh-empty{color:#9db5a8}.oh button:focus-visible,.oh a:focus-visible{outline:2px solid #2be08f;outline-offset:2px}
+.cockpit.oh-chart{grid-template-columns:minmax(0,1fr)}
+@media(max-width:760px){.mast{gap:10px}.brand{gap:9px}.brand img{width:44px;height:44px}.brand h1{font-size:20px;white-space:nowrap}.brand .sub{display:none}.time{font-size:11px;line-height:1.35;white-space:nowrap}.oh-switch{width:100%}.oh-switch button{flex:1}}
+</style>"""
+
+JS = """<script>(()=>{const root=document.querySelector('.oh');if(!root)return;const us=location.pathname.includes('/ojutam/us/'),PIN=us?'ojutamPinsUS':'ojutamPins',TRACK=us?'ojutamTradeTrackerUS':'ojutamTradeTrackerKRX';const track=(b,on)=>{let t={};try{t=JSON.parse(localStorage.getItem(TRACK)||'{}')||{}}catch(e){}const c=b.dataset.homeStar;if(on&&!t[c])t[c]={snapshot:{...JSON.parse(b.dataset.snap),savedAt:new Date().toISOString()},active:true,bought:false,events:[]};else if(t[c])t[c].active=on;localStorage.setItem(TRACK,JSON.stringify(t))};const read=()=>{try{return JSON.parse(localStorage.getItem(PIN)||'[]')}catch(e){return[]}},paint=()=>{const p=read();root.querySelectorAll('[data-home-star]').forEach(b=>{const on=p.includes(b.dataset.homeStar);b.setAttribute('aria-pressed',on);b.textContent=on?'★ 추적 중':'☆ 추적하기'})};
+root.addEventListener('click',e=>{const star=e.target.closest('[data-home-star]'),tab=e.target.closest('[data-home-list]');if(star){const c=star.dataset.homeStar,p=read(),on=!p.includes(c);localStorage.setItem(PIN,JSON.stringify(on?[...p,c]:p.filter(x=>x!==c)));track(star,on);paint()}if(tab){root.querySelectorAll('[data-home-list]').forEach(b=>b.setAttribute('aria-pressed',b===tab));root.querySelectorAll('[data-list]').forEach(g=>g.hidden=g.dataset.list!==tab.dataset.homeList)}});paint()})()</script>"""
+
+
+def home_html(data: dict, frames: dict, signals: dict, market: str, names: dict) -> str:
+    us = market == "us"
+    best = best_by_code(data["candidates"])
+    change = changes(signals, data["market_date"])
+    entries = [r for r in best.values() if r["trade_plan"]["status"] == ENTRY]
+    return f'''{START}{CSS}<div class="oh"><div class="oh-main">{market_block(frames, MARKETS[market]["indices"])}{five_block(best, data, change, us, names)}</div><aside class="oh-side">{change_block(change)}{score_block(performance(signals, market))}<div><a class="oh-cta" href="scan.html">전체 후보 {len(best)}종목 보기</a><a class="oh-tv" href="tv_watchlist.txt" download="ojutam_{market}_{data["market_date"]}.txt">진입 검토 {len(entries)}종목 트레이딩뷰 목록 받기</a></div><p class="oh-foot">차트 모양을 골라주는 탐색 도구예요. 매수·매도 추천이 아니며 투자 판단과 책임은 본인에게 있어요.</p></aside></div>{JS}{END}'''
+
+
+def place(text: str, block: str) -> str:
+    """새 첫 화면을 맨 위에 넣고, 겹치는 옛 요약 상자는 걷어낸다. 시장 차트와 유형 카드는 남긴다."""
+    text = re.sub(re.escape(START) + r".*?" + re.escape(END), "", text, flags=re.S)
+    text = re.sub(r'<article class="panel status">.*?</article>', "", text, count=1, flags=re.S)
+    text = re.sub(r'<aside class="panel guide">.*?</aside>', "", text, count=1, flags=re.S)
+    text = re.sub(r'<section class="bottom">.*?</section>(?=</main>)', "", text, count=1, flags=re.S)
+    text = text.replace('<section class="cockpit">', '<section class="cockpit oh-chart">', 1)
+    if "<main>" not in text:
+        raise RuntimeError("첫 화면의 <main>을 찾지 못했습니다")
+    return text.replace("<main>", "<main>" + block, 1)
+
+
+def tv_watchlist(best: dict, us: bool) -> str:
+    rows = sorted((r for r in best.values() if r["trade_plan"]["status"] == ENTRY), key=lambda r: -r["score"])
+    return ",".join(f"{'NASDAQ' if us else 'KRX'}:{r['code']}" for r in rows)
+
+
+def build(market: str) -> None:
+    from ojutam_krx_daily import INFO
+
+    cfg = MARKETS[market]
+    folder = cfg["dir"]
+    data = load(folder / "scan_data.json", None)
+    if not data or not (folder / "index.html").exists():
+        print("OJUTAM home skipped", market)
+        return
+    signals = load(cfg["signals"], {"days": {}, "summary": {}})
+    best = best_by_code(data["candidates"])
+    if any("trial_score" in r for r in data["candidates"]):  # 새 스캐너가 만든 결과만 기록한다.
+        record(signals, data["market_date"], best)
+    if data["market_date"] not in signals["days"]:
+        print("OJUTAM home skipped: 새 스캔 결과가 아님", market)
+        return
+    settle(signals, load(folder / "prices.json", {}).get("prices", {}))
+    cfg["signals"].write_text(json.dumps(signals, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    names = {k: v[1] for k, v in INFO.items()}
+    page = folder / "index.html"
+    frames = load(folder / "index_timeframes.json", {})
+    page.write_text(place(page.read_text(encoding="utf-8"), home_html(data, frames, signals, market, names)), encoding="utf-8")
+    (folder / "tv_watchlist.txt").write_text(tv_watchlist(best, market == "us"), encoding="utf-8")
+    print("OJUTAM home", market, data["market_date"], performance(signals, market))
+
+
+if __name__ == "__main__":
+    for name in MARKETS:
+        build(name)

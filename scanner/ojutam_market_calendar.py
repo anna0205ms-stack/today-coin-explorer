@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from datetime import datetime
 from pathlib import Path
@@ -80,6 +81,31 @@ def _fmt_date(s: str) -> str:
     return f"{d.month}/{d.day}({weekday})"
 
 
+def live_script(is_us: bool) -> str:
+    """휴장 여부와 데이터 지연은 페이지를 만든 날이 아니라 보는 시점을 기준으로 계산한다."""
+    config = json.dumps({
+        "tz": "America/New_York" if is_us else "Asia/Seoul",
+        "events": NASDAQ_2026 if is_us else KRX_2026,
+        "year": 2026,
+        # 예약 갱신이 끝났어야 하는 시각(현지). 이 시각 전에는 직전 거래일 데이터가 최신이다.
+        "ready": "23:30" if is_us else "21:00",
+    }, ensure_ascii=False)
+    return "<script>(()=>{const C=" + config + LIVE_JS + "})()</script>"
+
+
+LIVE_JS = r""";
+const box=document.currentScript.previousElementSibling,parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:C.tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(window.OJU_NOW?new Date(window.OJU_NOW):new Date()).map(p=>[p.type,p.value]));
+const today=`${parts.year}-${parts.month}-${parts.day}`,time=`${parts.hour}:${parts.minute}`,closed=new Set(C.events.filter(e=>e[2]==='휴장').map(e=>e[0]));
+const utc=s=>new Date(s+'T00:00:00Z'),weekend=s=>[0,6].includes(utc(s).getUTCDay()),open=s=>!weekend(s)&&!closed.has(s),shift=(s,n)=>{const d=utc(s);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)},label=s=>`${+s.slice(5,7)}/${+s.slice(8)}(${'일월화수목금토'[utc(s).getUTCDay()]})`;
+const known=today.startsWith(String(C.year)),ev=C.events.find(e=>e[0]===today),next=C.events.find(e=>e[0]>today),st=box.querySelector('.market-calendar-status'),nx=box.querySelector('.market-calendar-next');
+st.textContent=ev?`오늘 ${ev[2]} · ${ev[1]}`:weekend(today)?'오늘 주말 휴장':known?'오늘 정상 개장일':'휴장 일정 업데이트 필요';
+st.className='market-calendar-status '+(ev?(ev[2]==='휴장'?'closed':'early'):weekend(today)||!known?'closed':'');
+nx.textContent=next?`다음 일정 ${label(next[0])} · ${next[1]} · ${next[2]}`:'등록된 다음 일정 없음';
+const check=()=>{const data=(document.querySelector('.time b')?.textContent||'').trim();if(!/^\d{4}-\d\d-\d\d$/.test(data)||!known)return;let expected=time>=C.ready?today:shift(today,-1);while(!open(expected))expected=shift(expected,-1);let late=0;for(let d=shift(data,1);d<=expected;d=shift(d,1))if(open(d))late++;if(!late)return;const w=document.createElement('div');w.setAttribute('role','status');w.style.cssText='margin-top:8px;padding:8px 10px;border:1px solid #9a3b48;border-radius:9px;background:#3b1118;color:#ffd5da;font-weight:700';w.textContent=`⚠️ 데이터가 ${late}거래일 늦었어요. ${data} 기준이니 현재 판단으로 쓰지 마세요.`;box.querySelector('.market-calendar-box').appendChild(w)};
+document.readyState==='loading'?document.addEventListener('DOMContentLoaded',check):check();
+"""
+
+
 def block(is_us: bool) -> str:
     items = NASDAQ_2026 if is_us else KRX_2026
     market = "NASDAQ" if is_us else "KRX"
@@ -99,7 +125,7 @@ def block(is_us: bool) -> str:
         '</div>'
         '<details><summary>2026 휴장·조기폐장 일정 보기</summary>'
         f'<div class="market-calendar-list">{rows}</div></details>'
-        '</div></section>' + END
+        '</div></section>' + live_script(is_us) + END
     )
 
 

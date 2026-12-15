@@ -15,6 +15,7 @@ import yfinance as yf
 import ojutam_krx_daily as app
 import ojutam_krx_daily_v6 as v6
 import ojutam_krx_daily_v7 as v7  # installs the current production renderer
+import ojutam_session as session
 
 ROOT = Path(__file__).resolve().parents[1]
 DEST = ROOT / "outputs" / "ojutam" / "us"
@@ -73,6 +74,8 @@ def load_nasdaq():
             continue
         for ticker in chunk:
             q = normalized(raw, ticker, len(chunk) == 1)
+            if not q.empty:
+                q = session.drop_open_session(q, "America/New_York", "16:20")
             if len(q) < 140:
                 continue
             tail = q.tail(20)

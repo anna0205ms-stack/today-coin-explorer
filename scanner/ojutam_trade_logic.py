@@ -246,3 +246,23 @@ def apply_trade_context(item: dict, df: pd.DataFrame) -> dict:
         "trendline": round(trend, 6) if trend > 0 else None,
     }
     return out
+
+
+def trial_score(plan: dict, df: pd.DataFrame) -> Optional[float]:
+    """검증용 새 점수(0~10). 기존 점수와 나란히 기록만 하고 정렬·판단에는 쓰지 않는다.
+
+    2026-10-29~12-11 국장 스캔을 되짚어 정한 가설이다. 그 전 기간과 미장에서는 기존 점수보다 성적이 낮았다.
+      위치 3 · 손절폭 2 · 손익비 2 · 단기 과열 3
+    """
+    average, stop = plan.get("average_entry"), plan.get("stop")
+    distance, rr = plan.get("distance_pct"), plan.get("rr1")
+    close = df["Close"].astype(float)
+    if not average or not stop or distance is None or rr is None or len(close) < 6:
+        return None
+    risk = (average - stop) / average * 100
+    change5 = (close.iloc[-1] / close.iloc[-6] - 1) * 100
+    position = 0.5 if distance < 0 else 1.0 if distance == 0 else 2.0 if distance <= 2 else 3.0 if distance <= 8 else 2.0
+    stop_room = 0.5 if risk <= 4 else 1.2 if risk <= 6 else 2.0 if risk <= 8 else 1.5
+    reward = 0.3 if rr < 1.5 else 1.0 if rr < 2.5 else 2.0
+    heat = 3.0 if change5 <= -5 else 2.0 if change5 <= 0 else 1.2 if change5 <= 5 else 0.5 if change5 <= 10 else 0.0
+    return round(position + stop_room + reward + heat, 1)

@@ -6,6 +6,7 @@ import pandas as pd
 import yfinance as yf
 import ojutam_krx_daily as app
 import ojutam_krx_daily_v2 as base
+import ojutam_session as session
 
 KST = timezone(timedelta(hours=9))
 
@@ -25,6 +26,14 @@ def _norm_yf(x: pd.DataFrame) -> pd.DataFrame:
 
 
 def load_latest():
+    """장중에 실행되면 오늘의 미완성 일봉을 버리고 직전 거래일을 기준일로 쓴다."""
+    universe,frames,_=_load_latest()
+    frames={c:session.drop_open_session(f,"Asia/Seoul","16:00") for c,f in frames.items() if f is not None and not f.empty}
+    latest=max(f.index.max() for f in frames.values() if not f.empty)
+    return universe,frames,pd.Timestamp(latest).date().isoformat()
+
+
+def _load_latest():
     universe,frames,date=base.load_marcap_fixed()
     # 대체 원천(yfinance 2년 일봉)이 이미 당일 봉을 포함하면 14일 보강을 건너뛴다.
     if str(date)==datetime.now(KST).date().isoformat():
