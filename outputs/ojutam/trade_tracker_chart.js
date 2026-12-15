@@ -8,7 +8,7 @@ let rendering=false;
 const safeParse=(s,d)=>{try{return JSON.parse(s)||d}catch(e){return d}};
 const tracker=()=>safeParse(localStorage.getItem(TRACK_KEY)||'{}',{});
 const n=v=>typeof v==='number'&&Number.isFinite(v)?v:(v!==null&&v!==''&&Number.isFinite(Number(v))?Number(v):null);
-function current(code){return (DATA.candidates||[]).find(x=>String(x.market)===String(code));}
+function current(code){const type=tracker()[code]?.snapshot?.type,hits=(DATA.candidates||[]).filter(x=>String(x.market)===String(code));return hits.find(x=>x.type===type)||hits.sort((a,b)=>(+b.score||0)-(+a.score||0))[0];}
 function plan(r){const p=r?.trade_plan||{};return{avg:n(p.average_entry),stop:n(p.stop),t1:n(p.target1),t2:n(p.target2)};}
 function destroy(){for(const ro of observers){try{ro.disconnect()}catch(e){}}observers=[];for(const c of charts){try{c.remove()}catch(e){}}charts=[];}
 function addPriceLine(series,price,title,color){if(n(price)==null)return;series.createPriceLine({price:Number(price),color,lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title});}
@@ -59,7 +59,7 @@ function render(){
 function css(){if(document.getElementById('ojutam-tracker-chart-style'))return;const s=document.createElement('style');s.id='ojutam-tracker-chart-style';s.textContent=`.track-chart-wrap{margin:10px 0 12px;padding:10px;border:1px solid #203c30;border-radius:11px;background:#050a07}.track-chart-head{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:7px}.track-chart-head b{font-size:12px;color:#e9fff4}.track-chart-head span{font-size:10px;color:#789489}.track-chart{height:300px;width:100%;min-width:0;position:relative}.track-chart-empty{height:120px;display:flex;align-items:center;justify-content:center;text-align:center;color:#789489;font-size:11px;padding:16px}@media(max-width:760px){.track-chart-wrap{padding:7px;margin:8px 0 10px}.track-chart-head{align-items:flex-start;flex-direction:column;gap:2px}.track-chart{height:250px}.track-chart canvas{max-width:100%!important}}`;document.head.appendChild(s);}
 async function init(){
   css();
-  try{DATA=await fetch('scan_data.json?trackchart='+Date.now(),{cache:'no-store'}).then(r=>r.json())}catch(e){DATA={candidates:[]}};
+  try{DATA=await (window.ojuScanData=window.ojuScanData||fetch('scan_data.json',{cache:'no-cache'}).then(r=>r.json()))}catch(e){DATA={candidates:[]}};
   render();
   const root=document.getElementById('ojutamTradeTracker');
   if(root){
