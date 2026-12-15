@@ -128,7 +128,7 @@ def day_label(day: str) -> str:
     return f"{d.month}/{d.day}({'월화수목금토일'[d.weekday()]})"
 
 
-def market_block(frames: dict, names) -> str:
+def market_block(data: dict, frames: dict, names, market: str) -> str:
     facts = []
     for key, label in names:
         rows = (frames.get(key) or {}).get("D", {}).get("rows") or []
@@ -144,7 +144,17 @@ def market_block(frames: dict, names) -> str:
         tone, title = "hot", f"{label} {change:+.2f}%, 크게 오른 날이에요"
     note = {"warn": "아래 후보는 다음 거래일에 지지를 확인한 뒤 보세요.", "hot": "급하게 따라가기보다 매수구간을 먼저 확인하세요.", "calm": "시장 흐름을 먼저 보고 후보를 살펴보세요."}[tone]
     line = " · ".join(f"{n} {v:,.2f} ({c:+.2f}%)" for n, v, c, _ in facts)
-    return f'<section class="oh-market {tone}"><small>시장 먼저 · {day_label(facts[0][3])}</small><h2>{esc(title)}</h2><p>{esc(line)}</p><p>{note}</p></section>'
+    cat = "sukdol-caution.webp" if tone == "warn" else "sukdol-plain-up.webp"  # 숙돌이는 첫 화면에서 빼지 않는다
+    base = "../../assets/" if market == "us" else "../assets/"
+    liq = data.get("liquidity_filter") or {}
+    scanned = liq.get("eligible") or data.get("universe_count") or 0
+    skipped = liq.get("excluded")
+    where = "NASDAQ" if market == "us" else "KRX"
+    scan = f"{where} {scanned:,}종목을 일봉으로 훑었어요" + (f" · 거래가 적은 {skipped}종목 제외" if skipped else "")
+    line = " · ".join(f"{n} {v:,.2f} ({c:+.2f}%)" for n, v, c, _ in facts)
+    return (f'<section class="oh-hero {tone}"><img class="oh-cat" src="{base}{cat}" alt="숙돌이"><div class="oh-hero-text">'
+            f'<p class="oh-day">{day_label(facts[0][3])} 시장</p><h2>{esc(title)}</h2><p>{esc(line)}</p><p>{note}</p></div>'
+            f'<div class="oh-count"><b>{len(data["candidates"])}</b><span>개 차트 후보 발견</span><small>{esc(scan)}</small></div></section>')
 
 
 def spark(row: dict) -> str:
@@ -184,9 +194,10 @@ def card(row: dict, data: dict, prev: dict | None, us: bool, names: dict) -> str
     trial = row.get("trial_score")
     rr = plan.get("rr1")
     symbol = f"{'NASDAQ' if us else 'KRX'}%3A{esc(code)}"
-    return f'''<article class="oh-card"><div class="oh-top"><div><small class="{'fresh' if fresh else ''}">{esc(diff)}</small><h3>{esc(row["name"])}</h3><span>{esc(code)} · {row["type"]}형 {esc(names[row["type"]])}</span></div><div class="oh-px"><b>{money(plan.get("current"), us)}{"" if us else "원"}</b><span class="{'up' if change >= 0 else 'dn'}">{change:+.1f}%</span></div></div>
+    return f'''<article class="oh-card" data-st="{esc(status)}"><div class="oh-top"><div><small class="{'fresh' if fresh else ''}">{esc(diff)}</small><h3>{esc(row["name"])}</h3><span>{esc(code)} · {row["type"]}형 {esc(names[row["type"]])}</span></div><div class="oh-px"><b>{money(plan.get("current"), us)}{"" if us else "원"}</b><span class="{'up' if change >= 0 else 'dn'}">{change:+.1f}%</span></div></div>
 {spark(row)}<p>{esc(row["reason"])}</p>
-<dl><div><dt>손절</dt><dd class="dn">{money(plan.get("stop"), us)}</dd></div><div><dt>1차 목표</dt><dd class="up">{money(plan.get("target1"), us)}</dd></div><div><dt>손익비</dt><dd>{"-" if rr is None else f"{rr:.2f}R"}</dd></div><div><dt>기존 점수</dt><dd>{row["score"]}</dd></div><div><dt>실험 점수</dt><dd>{"보류" if trial is None else trial}</dd></div></dl>
+<dl><div><dt>손절</dt><dd class="dn">{money(plan.get("stop"), us)}</dd></div><div><dt>1차 목표</dt><dd class="up">{money(plan.get("target1"), us)}</dd></div><div><dt>손익비</dt><dd>{"-" if rr is None else f"{rr:.2f}R"}</dd></div></dl>
+<div class="oh-sc"><div><small>기존 점수</small><b>{row["score"]}</b></div><div class="exp"><small>실험 점수</small><b>{"보류" if trial is None else trial}</b></div></div>
 <div class="oh-act"><button type="button" data-home-star="{esc(code)}" data-snap="{star_snapshot(row, data)}" aria-pressed="false">☆ 추적하기</button><a href="https://www.tradingview.com/chart/?symbol={symbol}" target="_blank" rel="noopener">트레이딩뷰</a></div></article>'''
 
 
@@ -196,7 +207,11 @@ def five_block(best: dict, data: dict, change: dict | None, us: bool, names: dic
         rows = [r for r in best.values() if r.get(key) is not None]
         return sorted(rows, key=lambda r: (-r[key], -r["score"], r["code"]))[:5]
     cards = lambda key: "".join(card(r, data, prev, us, names) for r in ranked(key)) or '<p class="oh-empty">오늘은 조건에 맞는 종목이 없어요.</p>'
-    return f'''<section class="oh-five"><div class="oh-head"><div><h2>오늘 볼 5개</h2><p>점수가 높은 순서예요. 매수 신호가 아니에요.</p></div><div class="oh-switch" role="group" aria-label="점수 기준"><button type="button" data-home-list="old" aria-pressed="true">기존 점수</button><button type="button" data-home-list="new" aria-pressed="false">실험 점수</button></div></div><div class="oh-grid" data-list="old">{cards("score")}</div><div class="oh-grid" data-list="new" hidden>{cards("trial_score")}</div></section>'''
+    def tie(key):
+        rows = sorted((r for r in best.values() if r.get(key) is not None), key=lambda r: (-r[key], -r["score"], r["code"]))
+        extra = sum(1 for r in rows[5:] if rows[4][key] == r[key]) if len(rows) > 5 else 0
+        return f'<p class="oh-more">5위와 같은 점수인 종목이 {extra}개 더 있어요. <a href="scan.html">전체 후보에서 보기</a></p>' if extra else ""
+    return f'''<section class="oh-five"><div class="oh-head"><div><h2>오늘 볼 5개</h2><p>점수가 높은 순서예요. 매수 신호가 아니에요.</p></div><div class="oh-switch" role="group" aria-label="점수 기준"><button type="button" data-home-list="old" aria-pressed="true">기존 점수</button><button type="button" data-home-list="new" aria-pressed="false">실험 점수</button></div></div><div class="oh-grid" data-list="old">{cards("score")}</div><div class="oh-grid" data-list="new" hidden>{cards("trial_score")}</div><div data-list="old">{tie("score")}</div><div data-list="new" hidden>{tie("trial_score")}</div></section>'''
 
 
 def change_block(change: dict | None) -> str:
@@ -232,16 +247,28 @@ def score_block(perf: dict) -> str:
     return f'<section class="oh-perf"><h2>이 스캐너, 얼마나 맞았나</h2>{first}{second}<p class="oh-note">수수료·세금 제외. 과거 성적이 앞으로의 수익을 보장하지 않아요.</p></section>'
 
 
-CSS = """<style id="ojutam-home-style">
-.oh{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;margin-bottom:24px;word-break:keep-all}.oh-main{flex:999 1 560px;min-width:0;display:grid;gap:20px}.oh-side{flex:1 1 300px;min-width:0;display:grid;gap:20px}.oh h2{margin:0;font-size:19px;line-height:1.35}.oh p{margin:0}.oh .up{color:#2be08f}.oh .dn{color:#ff8c98}.oh .mute{color:#9db5a8}.oh-note{margin:4px 0 10px!important;color:#9db5a8;font-size:13px;line-height:1.5}
-.oh-market{padding:16px;border:1px solid #1d3a2c;border-radius:16px;background:#0c1812;display:grid;gap:6px;font-size:15px}.oh-market small{font-weight:700;font-size:13px;color:#9db5a8}.oh-market.warn{border-color:#6b4a1c;background:#1c1508;color:#e5d6bc}.oh-market.warn small,.oh-market.hot small{color:#ffc266}.oh-market h2{color:#eaf5ee}
-.oh-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}.oh-head p{color:#9db5a8;font-size:13px;margin-top:4px}.oh-switch{display:flex;gap:4px;padding:4px;border:1px solid #1d3a2c;border-radius:12px}.oh-switch button{min-height:44px;padding:0 14px;border:0;border-radius:9px;background:transparent;color:#9db5a8;font:600 14px/1 inherit;font-family:inherit;cursor:pointer}.oh-switch button[aria-pressed=true]{background:#143524;color:#eaf5ee}.oh-switch small{color:#ffc266;font-size:12px}
-.oh-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px}.oh-grid[hidden]{display:none}.oh-card{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid #1d3a2c;border-radius:16px;background:#0c1812;min-width:0}.oh-top{display:flex;justify-content:space-between;gap:12px}.oh-top>div:first-child{min-width:0}.oh-top small{font-size:13px;font-weight:700;color:#9db5a8}.oh-top small.fresh{color:#2be08f}.oh-top h3{margin:2px 0 0;font-size:18px;line-height:1.3;overflow-wrap:anywhere}.oh-top span{font-size:13px;color:#9db5a8}.oh-px{text-align:right;white-space:nowrap}.oh-px b{display:block;font-size:17px}.oh-px .up{color:#2be08f}.oh-px .dn{color:#ff8c98}
-.oh-spark{display:block;width:100%;height:72px}.oh-spark path{fill:none;stroke:#eaf5ee;stroke-width:1.6;vector-effect:non-scaling-stroke}.oh-spark line{stroke-dasharray:3 3;vector-effect:non-scaling-stroke}.oh-spark .t{stroke:#2be08f}.oh-spark .s{stroke:#ff8c98}.oh-card>p{font-size:14px;line-height:1.5}.oh dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;margin:auto 0 0}.oh dt{font-size:12px;color:#9db5a8}.oh dd{margin:0;font-size:15px;font-weight:700}.oh-act{display:grid;grid-template-columns:1fr 1fr;gap:8px}.oh-act button,.oh-act a{min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #1d3a2c;border-radius:10px;background:transparent;color:#eaf5ee;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}.oh-act button[aria-pressed=true]{border-color:#8b6c12;color:#ffd166}
-.oh-diff{display:grid;grid-template-columns:1fr 1fr;gap:8px}.oh-diff div{padding:12px;border:1px solid #1d3a2c;border-radius:14px;background:#0c1812}.oh-diff b{display:block;font-size:25px;line-height:1.1}.oh-diff span{font-size:13px;color:#9db5a8}.oh-perf{padding:16px;border:1px solid #1d3a2c;border-radius:16px;background:#0c1812}.oh-perf h3{margin:18px 0 0;font-size:15px}.oh-perf h3 small{color:#ffc266;font-size:13px}.oh-perf>p:last-child{margin:14px 0 0!important}.oh-bar{display:grid;grid-template-columns:108px 1fr 56px;gap:8px;align-items:center;margin-top:9px;font-size:13px}.oh-bar i{position:relative;height:12px;border-radius:3px;background:#10241a}.oh-bar em{position:absolute;top:0;bottom:0;border-radius:3px}.oh-bar em.up{background:#2be08f}.oh-bar em.dn{background:#ff8c98}.oh-bar b{text-align:right}
-.oh-cta{min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#2be08f;color:#04130b!important;font-size:16px;font-weight:800}.oh-tv{display:flex;min-height:44px;align-items:center;justify-content:center;margin-top:8px;border:1px solid #1d3a2c;border-radius:12px;font-size:14px;font-weight:600}.oh-foot{color:#9db5a8;font-size:13px;line-height:1.5}.oh-empty{color:#9db5a8}.oh button:focus-visible,.oh a:focus-visible{outline:2px solid #2be08f;outline-offset:2px}
+CSS = """<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><style id="ojutam-home-style">
+body{background:radial-gradient(circle at 8% -8%,#15694d 0,transparent 36%),radial-gradient(circle at 96% 0,#0f5568 0,transparent 32%),#06241b}
+.oh{--card:#0f3b2e;--line:#2c7259;--ink:#f4fff8;--mute:#bddccd;--mint:#4df5ae;--sun:#ffd23f;--coral:#ff7468;--sky:#66cbff;font-family:"Pretendard Variable",Pretendard,system-ui,"Noto Sans KR",sans-serif;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;margin-bottom:24px;word-break:keep-all;color:var(--ink)}
+.oh-main{flex:999 1 560px;min-width:0;display:grid;gap:20px}.oh-side{flex:1 1 300px;min-width:0;display:grid;gap:20px}.oh h2{margin:0;font-size:20px;line-height:1.35}.oh p{margin:0}.oh .up{color:var(--mint)}.oh .dn{color:var(--coral)}.oh .mute,.oh-note{color:var(--mute)}
+.oh-hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:22px;align-items:center;padding:20px 24px;border-radius:24px;background:#fff3d1;color:#0b2a20;box-shadow:0 10px 0 #0a2a20,0 18px 40px #0007}.oh-hero.warn{background:#ffd9c2}.oh-hero.hot{background:#d3fbe6}
+.oh-cat{width:132px;height:132px;object-fit:contain;filter:drop-shadow(0 6px 0 #0b2a2022)}.oh-hero-text{display:grid;gap:5px;font-size:15px;line-height:1.5}.oh-hero-text h2{font-size:24px;color:#0b2a20}.oh-day{font-weight:800;font-size:13px;color:#8a4b00}.oh-hero.hot .oh-day{color:#006b45}
+.oh-count{display:grid;justify-items:end;text-align:right;padding-left:22px;border-left:2px dashed #0b2a2044}.oh-count b{font-size:64px;line-height:1;font-weight:900;color:#0b2a20;letter-spacing:-.03em}.oh-count span{font-weight:800;font-size:15px}.oh-count small{margin-top:4px;font-size:12px;color:#3d5a4d;max-width:200px}
+.oh-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}.oh-head p{color:var(--mute);font-size:14px;margin-top:4px}.oh-switch{display:flex;gap:4px;padding:4px;border:2px solid var(--line);border-radius:14px;background:#0a2c22}.oh-switch button{min-height:44px;padding:0 16px;border:0;border-radius:10px;background:transparent;color:var(--mute);font:700 14px/1 inherit;font-family:inherit;cursor:pointer}.oh-switch button[aria-pressed=true]{background:var(--mint);color:#06241b}.oh-switch small{color:#ffe08a;font-size:12px}
+.oh-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}.oh-grid[hidden]{display:none}
+.oh-card{--c:var(--mint);display:flex;flex-direction:column;gap:12px;padding:18px;border:2px solid var(--line);border-top:8px solid var(--c);border-radius:20px;background:var(--card);min-width:0}
+.oh-card[data-st="확인 대기"]{--c:var(--sun)}.oh-card[data-st="진입가 대기"]{--c:var(--sky)}.oh-card[data-st="추격 금지"],.oh-card[data-st="구조 무효"]{--c:var(--coral)}.oh-card[data-st="새 구조 대기"]{--c:#c9a6ff}
+.oh-top{display:flex;justify-content:space-between;gap:12px}.oh-top>div:first-child{min-width:0}.oh-top small{display:inline-block;padding:4px 11px;border-radius:999px;background:var(--c);color:#06241b;font-size:12.5px;font-weight:800}.oh-top h3{margin:8px 0 0;font-size:20px;line-height:1.3;overflow-wrap:anywhere}.oh-top span{font-size:13px;color:var(--mute)}.oh-px{text-align:right;white-space:nowrap}.oh-px b{display:block;font-size:19px}
+.oh-spark{display:block;width:100%;height:76px;border-radius:12px;background:#0a2c22}.oh-spark path{fill:none;stroke:#f4fff8;stroke-width:2;vector-effect:non-scaling-stroke}.oh-spark line{stroke-dasharray:3 3;vector-effect:non-scaling-stroke}.oh-spark .t{stroke:var(--mint)}.oh-spark .s{stroke:var(--coral)}.oh-card>p{font-size:14px;line-height:1.5;color:#e2f5ea}
+.oh dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;margin:auto 0 0}.oh dt{font-size:12px;color:var(--mute)}.oh dd{margin:0;font-size:16px;font-weight:800}
+.oh-sc{display:grid;grid-template-columns:1fr 1fr;gap:8px}.oh-sc div{padding:10px 12px;border-radius:14px;background:var(--c);color:#06241b}.oh-sc small{display:block;font-size:12px;font-weight:700;opacity:.8}.oh-sc b{font-size:26px;line-height:1.1;font-weight:900}.oh-sc .exp{background:transparent;color:var(--ink);border:2px dashed var(--line)}
+.oh-act{display:grid;grid-template-columns:1fr 1fr;gap:8px}.oh-act button,.oh-act a{min-height:46px;display:flex;align-items:center;justify-content:center;border:2px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}.oh-act button[aria-pressed=true]{border-color:var(--sun);background:#3a3410;color:var(--sun)}
+.oh-diff{display:grid;grid-template-columns:1fr 1fr;gap:8px}.oh-diff div{padding:12px;border:2px solid var(--line);border-radius:16px;background:var(--card)}.oh-diff b{display:block;font-size:26px;line-height:1.1}.oh-diff span{font-size:13px;color:var(--mute)}.oh-perf{padding:18px;border:2px solid var(--line);border-radius:20px;background:var(--card)}.oh-perf h3{margin:18px 0 0;font-size:15px}.oh-perf h3 small{color:#ffe08a;font-size:13px}.oh-perf>p:last-child{margin:14px 0 0!important}.oh-bar{display:grid;grid-template-columns:108px 1fr 56px;gap:8px;align-items:center;margin-top:9px;font-size:13px}.oh-bar i{position:relative;height:14px;border-radius:5px;background:#0a2c22}.oh-bar em{position:absolute;top:0;bottom:0;border-radius:5px}.oh-bar em.up{background:var(--mint)}.oh-bar em.dn{background:var(--coral)}.oh-bar b{text-align:right}
+.oh-cta{min-height:52px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:var(--sun);color:#2a2200!important;font-size:16px;font-weight:900;box-shadow:0 5px 0 #a98a00}.oh-tv{display:flex;min-height:46px;align-items:center;justify-content:center;margin-top:12px;border:2px solid var(--line);border-radius:14px;font-size:14px;font-weight:700}.oh-foot{color:var(--mute);font-size:13px;line-height:1.5}.oh-empty{color:var(--mute)}.oh button:focus-visible,.oh a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.oh-more{margin-top:10px!important;color:var(--mute);font-size:13px}.oh-more a{color:var(--sun);font-weight:700;text-decoration:underline}
 .cockpit.oh-chart{grid-template-columns:minmax(0,1fr)}
-@media(max-width:760px){.mast{gap:10px}.brand{gap:9px}.brand img{width:44px;height:44px}.brand h1{font-size:20px;white-space:nowrap}.brand .sub{display:none}.time{font-size:11px;line-height:1.35;white-space:nowrap}.oh-switch{width:100%}.oh-switch button{flex:1}}
+@media(max-width:760px){.mast{gap:10px}.brand{gap:9px}.brand img{width:44px;height:44px}.brand h1{font-size:20px;white-space:nowrap}.brand .sub{display:none}.time{font-size:11px;line-height:1.35;white-space:nowrap}.oh-switch{width:100%}.oh-switch button{flex:1}.oh-hero{grid-template-columns:96px minmax(0,1fr);gap:14px;padding:16px}.oh-cat{width:96px;height:96px}.oh-hero-text h2{font-size:19px}.oh-count{grid-column:1/-1;grid-template-columns:auto 1fr;gap:4px 12px;justify-items:start;text-align:left;padding:12px 0 0;border-left:0;border-top:2px dashed #0b2a2044;align-items:center}.oh-count b{font-size:44px;grid-row:span 2}.oh-count small{margin:0;max-width:none}}
+@media(prefers-reduced-motion:no-preference){.oh-cat{animation:oh-bob 3.2s ease-in-out infinite}}@keyframes oh-bob{50%{transform:translateY(-5px)}}
 </style>"""
 
 JS = """<script>(()=>{const root=document.querySelector('.oh');if(!root)return;const us=location.pathname.includes('/ojutam/us/'),PIN=us?'ojutamPinsUS':'ojutamPins',TRACK=us?'ojutamTradeTrackerUS':'ojutamTradeTrackerKRX';const track=(b,on)=>{let t={};try{t=JSON.parse(localStorage.getItem(TRACK)||'{}')||{}}catch(e){}const c=b.dataset.homeStar;if(on&&!t[c])t[c]={snapshot:{...JSON.parse(b.dataset.snap),savedAt:new Date().toISOString()},active:true,bought:false,events:[]};else if(t[c])t[c].active=on;localStorage.setItem(TRACK,JSON.stringify(t))};const read=()=>{try{return JSON.parse(localStorage.getItem(PIN)||'[]')}catch(e){return[]}},paint=()=>{const p=read();root.querySelectorAll('[data-home-star]').forEach(b=>{const on=p.includes(b.dataset.homeStar);b.setAttribute('aria-pressed',on);b.textContent=on?'★ 추적 중':'☆ 추적하기'})};
@@ -253,7 +280,7 @@ def home_html(data: dict, frames: dict, signals: dict, market: str, names: dict)
     best = best_by_code(data["candidates"])
     change = changes(signals, data["market_date"])
     entries = [r for r in best.values() if r["trade_plan"]["status"] == ENTRY]
-    return f'''{START}{CSS}<div class="oh"><div class="oh-main">{market_block(frames, MARKETS[market]["indices"])}{five_block(best, data, change, us, names)}</div><aside class="oh-side">{change_block(change)}{score_block(performance(signals, market))}<div><a class="oh-cta" href="scan.html">전체 후보 {len(best)}종목 보기</a><a class="oh-tv" href="tv_watchlist.txt" download="ojutam_{market}_{data["market_date"]}.txt">진입 검토 {len(entries)}종목 트레이딩뷰 목록 받기</a></div><p class="oh-foot">차트 모양을 골라주는 탐색 도구예요. 매수·매도 추천이 아니며 투자 판단과 책임은 본인에게 있어요.</p></aside></div>{JS}{END}'''
+    return f'''{START}{CSS}<div class="oh"><div class="oh-main">{market_block(data, frames, MARKETS[market]["indices"], market)}{five_block(best, data, change, us, names)}</div><aside class="oh-side">{change_block(change)}{score_block(performance(signals, market))}<div><a class="oh-cta" href="scan.html">전체 후보 {len(best)}종목 보기</a><a class="oh-tv" href="tv_watchlist.txt" download="ojutam_{market}_{data["market_date"]}.txt">진입 검토 {len(entries)}종목 트레이딩뷰 목록 받기</a></div><p class="oh-foot">차트 모양을 골라주는 탐색 도구예요. 매수·매도 추천이 아니며 투자 판단과 책임은 본인에게 있어요.</p></aside></div>{JS}{END}'''
 
 
 def place(text: str, block: str) -> str:
