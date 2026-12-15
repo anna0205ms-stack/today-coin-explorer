@@ -32,6 +32,16 @@ def finite(v, default=0.0):
 def pct(a,b): return (a/b-1)*100 if b else 0.0
 
 def load_marcap():
+    """FinanceData/marcap 원천. 실패하면 listing+yfinance 대체 원천으로 넘긴다."""
+    try:
+        return _load_marcap_legacy()
+    except Exception as e:
+        print("marcap 원천 실패 → listing/yfinance 대체 원천 사용:", e)
+        import ojutam_krx_source as _krx_source
+        return _krx_source.load_krx_universe()
+
+
+def _load_marcap_legacy():
     frames=[]
     for year in (2024,2025,2026):
         url=f"https://raw.githubusercontent.com/FinanceData/marcap/master/data/marcap-{year}.csv.gz"
@@ -44,6 +54,8 @@ def load_marcap():
     if not frames: raise RuntimeError("marcap data unavailable")
     allx=pd.concat(frames,ignore_index=True).sort_values(["Code","Date"])
     last_date=allx["Date"].max()
+    if (pd.Timestamp(datetime.now(KST).date())-last_date).days>4:
+        raise RuntimeError(f"marcap {last_date.date()} 기준일 지연")
     latest=allx[allx["Date"]==last_date].copy()
     latest["Code"]=latest["Code"].astype(str).str.zfill(6)
     latest=latest[latest["Market"].isin(["KOSPI","KOSDAQ"])]

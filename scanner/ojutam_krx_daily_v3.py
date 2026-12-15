@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 import pandas as pd
 import yfinance as yf
 import ojutam_krx_daily as app
 import ojutam_krx_daily_v2 as base
+
+KST = timezone(timedelta(hours=9))
 
 
 def _norm_yf(x: pd.DataFrame) -> pd.DataFrame:
@@ -22,6 +26,10 @@ def _norm_yf(x: pd.DataFrame) -> pd.DataFrame:
 
 def load_latest():
     universe,frames,date=base.load_marcap_fixed()
+    # 대체 원천(yfinance 2년 일봉)이 이미 당일 봉을 포함하면 14일 보강을 건너뛴다.
+    if str(date)==datetime.now(KST).date().isoformat():
+        print("최근 일봉 이미 최신 · yfinance 보강 생략",date,len(frames))
+        return universe,frames,date
     items=[]
     ticker_to_code={}
     for _,r in universe.iterrows():

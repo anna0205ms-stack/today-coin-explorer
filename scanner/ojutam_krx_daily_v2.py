@@ -7,9 +7,32 @@ import re
 import requests
 import pandas as pd
 import ojutam_krx_daily as app
+import ojutam_krx_source as krx_source
 
 
 def load_marcap_fixed():
+    """FinanceData/marcap 1차 시도 후, 실패하면 listing+yfinance 대체 원천으로 넘긴다.
+
+    marcap 저장소가 404로 내려간 경우(2026-12-15~) 예전에는 RuntimeError로 죽었지만,
+    이제는 같은 스키마(universe/frames/date)를 돌려주는 대체 로더로 이어간다.
+    """
+    try:
+        universe, frames, day = _load_marcap_remote()
+    except Exception as e:
+        print("marcap 원천 실패 → listing/yfinance 대체 원천 사용:", e)
+        return krx_source.load_krx_universe()
+    # marcap이 되살아나도 기준일이 밀렸으면 대체 원천으로 넘긴다.
+    try:
+        stale_days = (datetime.now().date() - pd.Timestamp(day).date()).days
+    except Exception:  # noqa: BLE001
+        stale_days = 99
+    if stale_days > 4:
+        print(f"marcap 기준일 {day} · {stale_days}일 지연 → listing/yfinance 대체 원천 사용")
+        return krx_source.load_krx_universe()
+    return universe, frames, day
+
+
+def _load_marcap_remote():
     frames=[]
     current=date.today().year
     for year in (current-2,current-1,current):
@@ -26,7 +49,7 @@ def load_marcap_fixed():
                 print("marcap",year,ext,len(x));break
             except Exception as e:
                 print("marcap fallback",year,ext,e)
-        if not loaded and year>=current-1:
+        if not loaded and not frames:
             raise RuntimeError(f"marcap {year} unavailable")
     allx=pd.concat(frames,ignore_index=True).sort_values(["Code","Date"])
     last_date=allx["Date"].max()
