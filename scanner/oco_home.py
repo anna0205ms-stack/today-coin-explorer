@@ -1,4 +1,4 @@
-"""오코탐 메인 화면: "오늘 볼 코인 5개"(업비트·바이낸스) 한 줄 목록 + 샀어요 보유 기록.
+"""오코탐 메인 화면: "오늘 볼 코인 10개"(업비트·바이낸스) 한 줄 목록 + 샀어요 보유 기록.
 
 오주탐 첫 화면과 같은 카드·보유 코드를 쓴다(ojutam_home.py, ojutam_home_hold.js).
 메인 페이지(outputs/index.html)에서 `<main class="content-grid">` 바로 앞에 끼워 넣고, 여러 번 돌려도 한 번만 남는다.
@@ -76,12 +76,12 @@ def best_per_code(rows: list[dict]) -> list[dict]:
     return list(best.values())
 
 
-def top5(rows: list[dict]):
-    """점수 높은 순 5개. 동점이면 상태(진입 검토 먼저) → 손익비 → 코드 순으로 늘 같은 결과가 나오게 한다. 5위와 같은 점수의 나머지 개수도 돌려준다."""
+def top_list(rows: list[dict]):
+    """점수 높은 순 10개. 동점이면 상태(진입 검토 먼저) → 손익비 → 코드 순으로 늘 같은 결과가 나오게 한다. 10위와 같은 점수의 나머지 개수도 돌려준다."""
     order = {"진입 검토": 0, "확인 대기": 1, "진입가 대기": 2, "추격 금지": 3}
     ranked = sorted(best_per_code(rows), key=lambda r: (-r["score"], order.get(r["st"], 9), -(r["rr"] or 0), r["code"]))
-    top = ranked[:5]
-    more = sum(1 for r in ranked[5:] if top and r["score"] == top[-1]["score"])
+    top = ranked[:home.SHOW_N]
+    more = sum(1 for r in ranked[home.SHOW_N:] if top and r["score"] == top[-1]["score"])
     return top, more
 
 
@@ -119,9 +119,9 @@ def card(r: dict) -> str:
 
 
 def list_html(key: str, rows: list[dict], scan_href: str, hidden: bool) -> str:
-    top, more = top5(rows)
+    top, more = top_list(rows)
     cards = "".join(card(r) for r in top) or '<p class="oh-more">오늘 조건에 맞는 후보가 없어요.</p>'
-    tie = f'<p class="oh-more">5위와 같은 점수인 코인이 {more}개 더 있어요. <a href="{scan_href}">전체 스캔에서 보기</a></p>' if more else ""
+    tie = f'<p class="oh-more">{home.SHOW_N}위와 같은 점수인 코인이 {more}개 더 있어요. <a href="{scan_href}">전체 스캔에서 보기</a></p>' if more else ""
     return f'<div data-ocl="{key}"{" hidden" if hidden else ""}><div class="oh-grid">{cards}</div>{tie}</div>'
 
 
@@ -132,7 +132,7 @@ def block(upbit: list[dict], binance: list[dict], day: str) -> str:
     tabs = ('<div class="oh-switch" role="group" aria-label="거래소 선택"><button type="button" data-ocx="up" aria-pressed="true">업비트</button>'
             '<button type="button" data-ocx="bn" aria-pressed="false">바이낸스</button></div>')
     return (f'{START}<style id="oco-home-style">{CSS}</style><section class="oh oc" aria-label="오늘 볼 코인" {attrs}>'
-            f'<a class="oc-stage" href="#stageCode" aria-live="polite">현재 시장 단계 <b id="ocStage">확인 중</b><span>자세히 ↓</span></a><div class="oh-head"><div><h2>오늘 볼 코인 5개</h2><p>점수가 높은 순서예요. 줄을 누르면 계획이 펼쳐져요. 매수 신호가 아니에요.</p></div>{tabs}</div>'
+            f'<a class="oc-stage" href="#stageCode" aria-live="polite">현재 시장 단계 <b id="ocStage">확인 중</b><span>자세히 ↓</span></a><div class="oh-head"><div><h2>오늘 볼 코인 {home.SHOW_N}개</h2><p>점수가 높은 순서예요. 줄을 누르면 계획이 펼쳐져요. 매수 신호가 아니에요.</p></div>{tabs}</div>'
             f'<section id="oh-hold" class="oh-hold" hidden></section>'
             f'{list_html("up", upbit, "scan.html", False)}{list_html("bn", binance, "binance/scan.html", True)}</section>'
             f'<script>{OC_JS}</script>{home.HOLD_JS}{END}')

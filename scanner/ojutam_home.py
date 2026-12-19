@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "outputs" / "ojutam"
 HORIZON = 10        # 성적을 재는 거래일 수
 TOP_N = 10          # 점수별 상위 몇 종목을 비교할지
+SHOW_N = 10         # 첫 화면 '오늘 볼 N개'에 보여줄 종목 수
 KEEP_DAYS = 16      # 종목별 기록을 남기는 날 수. 더 오래된 날은 평균만 남긴다.
 DESIGN = ("2026-10-29", "2026-12-11")  # 실험 점수를 만들 때 쓴 국장 기간. 성적 비교에서 뺀다.
 START, END = "<!-- OJUTAM-HOME:START -->", "<!-- OJUTAM-HOME:END -->"
@@ -214,13 +215,13 @@ def five_block(best: dict, data: dict, change: dict | None, us: bool, names: dic
     prev = change["prev"] if change else None
     def ranked(key):
         rows = [r for r in best.values() if r.get(key) is not None]
-        return sorted(rows, key=lambda r: (-r[key], -r["score"], r["code"]))[:5]
+        return sorted(rows, key=lambda r: (-r[key], -r["score"], r["code"]))[:SHOW_N]
     cards = lambda key: "".join(card(r, data, prev, us, names) for r in ranked(key)) or '<p class="oh-empty">오늘은 조건에 맞는 종목이 없어요.</p>'
     def tie(key):
         rows = sorted((r for r in best.values() if r.get(key) is not None), key=lambda r: (-r[key], -r["score"], r["code"]))
-        extra = sum(1 for r in rows[5:] if rows[4][key] == r[key]) if len(rows) > 5 else 0
-        return f'<p class="oh-more">5위와 같은 점수인 종목이 {extra}개 더 있어요. <a href="scan.html">전체 후보에서 보기</a></p>' if extra else ""
-    return f'''<section class="oh-five"><div class="oh-head"><div><h2>오늘 볼 5개</h2><p>점수가 높은 순서예요. 줄을 누르면 차트와 계획이 펼쳐져요. 매수 신호가 아니에요.</p></div><div class="oh-switch" role="group" aria-label="점수 기준"><button type="button" data-home-list="old" aria-pressed="true">기존 점수</button><button type="button" data-home-list="new" aria-pressed="false">실험 점수</button></div></div><div class="oh-grid" data-list="old">{cards("score")}</div><div class="oh-grid" data-list="new" hidden>{cards("trial_score")}</div><div data-list="old">{tie("score")}</div><div data-list="new" hidden>{tie("trial_score")}</div></section>'''
+        extra = sum(1 for r in rows[SHOW_N:] if rows[SHOW_N - 1][key] == r[key]) if len(rows) > SHOW_N else 0
+        return f'<p class="oh-more">{SHOW_N}위와 같은 점수인 종목이 {extra}개 더 있어요. <a href="scan.html">전체 후보에서 보기</a></p>' if extra else ""
+    return f'''<section class="oh-five"><div class="oh-head"><div><h2>오늘 볼 {SHOW_N}개</h2><p>점수가 높은 순서예요. 줄을 누르면 차트와 계획이 펼쳐져요. 매수 신호가 아니에요.</p></div><div class="oh-switch" role="group" aria-label="점수 기준"><button type="button" data-home-list="old" aria-pressed="true">기존 점수</button><button type="button" data-home-list="new" aria-pressed="false">실험 점수</button></div></div><div class="oh-grid" data-list="old">{cards("score")}</div><div class="oh-grid" data-list="new" hidden>{cards("trial_score")}</div><div data-list="old">{tie("score")}</div><div data-list="new" hidden>{tie("trial_score")}</div></section>'''
 
 
 def change_block(change: dict | None) -> str:

@@ -128,6 +128,15 @@ class HomePageTests(unittest.TestCase):
         self.assertIn('data-buy="000001"', html)
         self.assertLess(html.index("</summary>"), html.index("oh-spark"))
 
+    def test_stock_list_shows_ten_cards_and_says_ten(self):
+        data, best, row = self.fixture()
+        rows = [dict(row, code=f"{i:06d}") for i in range(1, 13)]
+        data["candidates"] = rows
+        page = home.home_html(data, {"kospi": {"D": {"rows": [{"time": "2026-12-15", "close": 100}, {"time": "2026-12-16", "close": 101}]}}}, {"days": {}, "summary": {}}, "kr", {"A": "눌림"})
+        self.assertIn("오늘 볼 10개", page)
+        self.assertEqual(page.count('<details class="oh-card"') // 2, 10)
+        self.assertIn("10위와 같은 점수인 종목이 2개 더", page)
+
     def test_page_carries_prices_for_holding_check_and_keeps_the_cat(self):
         data, best, row = self.fixture()
         page = home.home_html(data, {"kospi": {"D": {"rows": [{"time": "2026-12-15", "close": 100}, {"time": "2026-12-16", "close": 101}]}}}, {"days": {}, "summary": {}}, "kr", {"A": "눌림"})
@@ -141,16 +150,17 @@ class ReleaseFooterTests(unittest.TestCase):
     def test_oju_history_records_this_update_as_the_newest_revision(self):
         cfg = release_footer.HISTORY["oju"]
         newest = cfg["entries"][0]
-        self.assertEqual(cfg["revision"], 13)
-        self.assertEqual((newest[0], newest[1]), ("2026-12-16", "R13"))
-        self.assertIn("샀어요", newest[2])
-        self.assertIn("Revision 13", release_footer.block("oju"))
+        self.assertEqual(cfg["revision"], 14)
+        self.assertEqual((newest[0], newest[1]), ("2026-12-20", "R14"))
+        self.assertIn("10개", newest[2])
+        self.assertIn("R13", [e[1] for e in cfg["entries"]])
+        self.assertIn("Revision 14", release_footer.block("oju"))
 
     def test_oco_history_records_the_main_screen_update(self):
         cfg = release_footer.HISTORY["oco"]
         self.assertEqual(cfg["revision"], 13)
         self.assertEqual(cfg["entries"][0][:2], ("2026-12-16", "R13"))
-        self.assertIn("오늘 볼 코인", cfg["entries"][0][2])
+        self.assertIn("오늘 볼 코인 10개", cfg["entries"][0][2])
 
 
 UPBIT_ROW = {"종목명": "칼데라", "코드": "KRW-ERA", "점수": 5.5, "위치분류": "매수존·확인대기", "실전진입판정": "관망", "현재가": 63.3,
@@ -171,12 +181,19 @@ class OcoHomeTests(unittest.TestCase):
         r = oco_home.from_binance(BINANCE_ROW)
         self.assertEqual((r["code"], r["name"], r["cur"], r["tv"], r["st"]), ("ZROUSDT", "ZRO", "usdt", "BINANCE:ZROUSDT", "진입 검토"))
 
-    def test_top_five_is_deterministic_and_counts_ties_with_fifth_place(self):
-        rows = [dict(oco_home.from_binance(BINANCE_ROW), code=f"C{i}", name=f"C{i}", rr=float(i)) for i in range(8)]
-        top, more = oco_home.top5(rows)
-        self.assertEqual(len(top), 5)
-        self.assertEqual(more, 3)
-        self.assertEqual([r["code"] for r in top], [r["code"] for r in oco_home.top5(list(reversed(rows)))[0]])
+    def test_top_ten_is_deterministic_and_counts_ties_with_last_place(self):
+        rows = [dict(oco_home.from_binance(BINANCE_ROW), code=f"C{i:02d}", name=f"C{i}", rr=float(i)) for i in range(14)]
+        top, more = oco_home.top_list(rows)
+        self.assertEqual(len(top), 10)
+        self.assertEqual(more, 4)
+        self.assertEqual([r["code"] for r in top], [r["code"] for r in oco_home.top_list(list(reversed(rows)))[0]])
+
+    def test_coin_block_title_and_tie_note_say_ten(self):
+        rows = [dict(oco_home.from_binance(BINANCE_ROW), code=f"C{i:02d}", name=f"C{i}") for i in range(14)]
+        block = oco_home.block([oco_home.from_upbit(UPBIT_ROW)], rows, "2026-12-16")
+        self.assertIn("오늘 볼 코인 10개", block)
+        self.assertIn("10위와 같은 점수인 코인이 4개 더", block)
+        self.assertNotIn("오늘 볼 코인 5개", block)
 
     def test_card_opens_and_offers_buy_with_currency(self):
         html = oco_home.card(oco_home.from_upbit(UPBIT_ROW))
