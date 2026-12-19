@@ -13,6 +13,7 @@ import ojutam_krx_daily as app
 import ojutam_home as home
 import ojutam_session as session
 import release_footer
+import oco_home
 
 
 class SessionTests(unittest.TestCase):
@@ -92,6 +93,25 @@ class HoldingTests(unittest.TestCase):
         self.assertEqual(text, "")
 
 
+class CoinHoldingTests(unittest.TestCase):
+    def test_coin_prices_keep_decimals_and_currency_unit(self):
+        out = run_node("[OH.won(63.3,'ukrw'),OH.won(389000,'ukrw'),OH.won(0.0251,'usdt'),OH.won(64500,false),OH.won(31.64,true)]")
+        self.assertEqual(out, ["63.3원", "389,000원", "0.0251 USDT", "64,500원", "$31.64"])
+
+    def test_agent_text_uses_each_holdings_own_currency(self):
+        text = run_node("OH.agentText([{code:'KRW-ERA',name:'칼데라',buy:63.3,stop:57.4,target:67,cur:'ukrw'},{code:'JOEUSDT',name:'JOE',buy:0.0251,stop:0.0217,target:0.0302,cur:'usdt'}],'2026-12-16','ukrw')")
+        self.assertIn("칼데라 KRW-ERA · 매수 63.3원 · 손절 57.4원 · 목표 67원", text)
+        self.assertIn("JOE JOEUSDT · 매수 0.0251 USDT", text)
+
+
+class AppNameTests(unittest.TestCase):
+    def test_agent_text_title_names_the_app(self):
+        coin = run_node("OH.agentText([{code:'A',name:'가',buy:1,stop:1,target:2}],'d','ukrw','오코탐')")
+        stock = run_node("OH.agentText([{code:'A',name:'가',buy:1,stop:1,target:2}],'d',false)")
+        self.assertTrue(coin.startswith("[오코탐 보유 d]"))
+        self.assertTrue(stock.startswith("[오주탐 보유 d]"))
+
+
 class HomePageTests(unittest.TestCase):
     def fixture(self):
         bars = [[f"2026-12-{d:02d}", 100, 101, 99, 100 + d % 3, 1000] for d in range(1, 31)]
@@ -108,6 +128,15 @@ class HomePageTests(unittest.TestCase):
         self.assertIn('data-buy="000001"', html)
         self.assertLess(html.index("</summary>"), html.index("oh-spark"))
 
+    def test_stock_list_shows_ten_cards_and_says_ten(self):
+        data, best, row = self.fixture()
+        rows = [dict(row, code=f"{i:06d}") for i in range(1, 13)]
+        data["candidates"] = rows
+        page = home.home_html(data, {"kospi": {"D": {"rows": [{"time": "2026-12-15", "close": 100}, {"time": "2026-12-16", "close": 101}]}}}, {"days": {}, "summary": {}}, "kr", {"A": "눌림"})
+        self.assertIn("오늘 볼 10개", page)
+        self.assertEqual(page.count('<details class="oh-card"') // 2, 10)
+        self.assertIn("10위와 같은 점수인 종목이 2개 더", page)
+
     def test_page_carries_prices_for_holding_check_and_keeps_the_cat(self):
         data, best, row = self.fixture()
         page = home.home_html(data, {"kospi": {"D": {"rows": [{"time": "2026-12-15", "close": 100}, {"time": "2026-12-16", "close": 101}]}}}, {"days": {}, "summary": {}}, "kr", {"A": "눌림"})
@@ -121,10 +150,69 @@ class ReleaseFooterTests(unittest.TestCase):
     def test_oju_history_records_this_update_as_the_newest_revision(self):
         cfg = release_footer.HISTORY["oju"]
         newest = cfg["entries"][0]
+        self.assertEqual(cfg["revision"], 14)
+        self.assertEqual((newest[0], newest[1]), ("2026-12-20", "R14"))
+        self.assertIn("10개", newest[2])
+        self.assertIn("R13", [e[1] for e in cfg["entries"]])
+        self.assertIn("Revision 14", release_footer.block("oju"))
+
+    def test_oco_history_records_the_main_screen_update(self):
+        cfg = release_footer.HISTORY["oco"]
         self.assertEqual(cfg["revision"], 13)
-        self.assertEqual((newest[0], newest[1]), ("2026-12-16", "R13"))
-        self.assertIn("샀어요", newest[2])
-        self.assertIn("Revision 13", release_footer.block("oju"))
+        self.assertEqual(cfg["entries"][0][:2], ("2026-12-16", "R13"))
+        self.assertIn("오늘 볼 코인 10개", cfg["entries"][0][2])
+
+
+UPBIT_ROW = {"종목명": "칼데라", "코드": "KRW-ERA", "점수": 5.5, "위치분류": "매수존·확인대기", "실전진입판정": "관망", "현재가": 63.3,
+             "24시간등락률_pct": 5.32, "손절가": 57.4, "일차익절_35pct": 67.0, "1차익절손익비": 1.74, "진입구간하단": 59.2, "진입구간상단": 62.59,
+             "흐름근거": "매수존 내부 — 지지 캔들 확인 전 선매수 금지", "진입금지사유": "완성 일봉 종가 대비 +5.3% 급등 — 추격 금지 / 양봉 전환 미확인", "데이터기준일": "2026-12-14"}
+BINANCE_ROW = {"market": "ZROUSDT", "type": "E", "stage": "E2", "score": 10.0, "action": "조건부 진입", "price": 0.609, "entry": [0.601, 0.642],
+               "stop": 0.577, "targets": [0.792], "rr": 3.83, "reason": "눌림 후 재진입", "spark": [0.6, 0.61, 0.609]}
+
+
+class OcoHomeTests(unittest.TestCase):
+    def test_upbit_row_is_normalised_with_status_unit_and_tradingview_symbol(self):
+        r = oco_home.from_upbit(UPBIT_ROW)
+        self.assertEqual((r["code"], r["name"], r["cur"], r["tv"]), ("KRW-ERA", "칼데라", "ukrw", "UPBIT:ERAKRW"))
+        self.assertEqual(r["st"], "추격 금지")
+        self.assertEqual((r["stop"], r["t1"]), (57.4, 67.0))
+
+    def test_binance_row_is_normalised(self):
+        r = oco_home.from_binance(BINANCE_ROW)
+        self.assertEqual((r["code"], r["name"], r["cur"], r["tv"], r["st"]), ("ZROUSDT", "ZRO", "usdt", "BINANCE:ZROUSDT", "진입 검토"))
+
+    def test_top_ten_is_deterministic_and_counts_ties_with_last_place(self):
+        rows = [dict(oco_home.from_binance(BINANCE_ROW), code=f"C{i:02d}", name=f"C{i}", rr=float(i)) for i in range(14)]
+        top, more = oco_home.top_list(rows)
+        self.assertEqual(len(top), 10)
+        self.assertEqual(more, 4)
+        self.assertEqual([r["code"] for r in top], [r["code"] for r in oco_home.top_list(list(reversed(rows)))[0]])
+
+    def test_coin_block_title_and_tie_note_say_ten(self):
+        rows = [dict(oco_home.from_binance(BINANCE_ROW), code=f"C{i:02d}", name=f"C{i}") for i in range(14)]
+        block = oco_home.block([oco_home.from_upbit(UPBIT_ROW)], rows, "2026-12-16")
+        self.assertIn("오늘 볼 코인 10개", block)
+        self.assertIn("10위와 같은 점수인 코인이 4개 더", block)
+        self.assertNotIn("오늘 볼 코인 5개", block)
+
+    def test_card_opens_and_offers_buy_with_currency(self):
+        html = oco_home.card(oco_home.from_upbit(UPBIT_ROW))
+        self.assertTrue(html.startswith("<details"))
+        self.assertIn('data-buy="KRW-ERA"', html)
+        self.assertIn('data-cur="ukrw"', html)
+        self.assertLess(html.index("</summary>"), html.index("buy"))
+
+    def test_block_lists_both_exchanges_and_hold_area_and_is_placed_once(self):
+        block = oco_home.block([oco_home.from_upbit(UPBIT_ROW)], [oco_home.from_binance(BINANCE_ROW)], "2026-12-16")
+        self.assertIn('id="ocStage"', block)
+        for part in ('id="oh-hold"', 'data-hold-key="ojutamHoldingsCoin"', "UPBIT:ERAKRW", "BINANCE:ZROUSDT", "오늘 볼 코인"):
+            self.assertIn(part, block)
+        base = '<body><nav class="nav"></nav><main class="content-grid"><p>본문</p></main></body>'
+        once = oco_home.place(base, block)
+        twice = oco_home.place(once, block)
+        self.assertEqual(once.count('id="oh-hold"'), 1)
+        self.assertEqual(twice.count('id="oh-hold"'), 1)
+        self.assertLess(once.index('id="oh-hold"'), once.index('<main class="content-grid">'))
 
 
 if __name__ == "__main__":

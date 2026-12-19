@@ -25,6 +25,9 @@ on:
       - "scanner/header_art.py"
       - "scanner/apply_space_header.py"
       - "scanner/add_explorer_switch.py"
+      - "scanner/oco_home.py"
+      - "scanner/ojutam_home.py"
+      - "scanner/ojutam_home_hold.js"
       - "scanner/release_footer.py"
       - "outputs/assets/sukdol_*"
       - "README_BINANCE.md"
@@ -85,6 +88,7 @@ jobs:
           python scanner/apply_space_header.py
           python scanner/market_dashboard_v5.py
           python scanner/add_explorer_switch.py
+          python scanner/oco_home.py || echo "oco_home 건너뜀(메인 화면은 이전 모양으로 배포됩니다)"
           python scanner/release_footer.py --product oco
       - name: Publish Binance rotation map
         if: steps.guard.outputs.should_run == 'true'
