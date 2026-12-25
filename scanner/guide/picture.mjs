@@ -1,14 +1,15 @@
-// 박스 그림: 최근 일봉 80개와 고점, 매도점, 매수점, 저점, 틀린 가격.
+// 박스 그림: 최근 일봉 80개와 고점, 매도존, 매수점, 저점, 20일선, 틀린 가격.
 export const show = x => x == null ? '-' : x >= 1000 ? Math.round(x).toLocaleString('en-US') : String(+x.toPrecision(x >= 1 ? 4 : 3));
 export function picture(name, day, v) {
   const W = 440, H = 270, R = 98, T = 10, B = 20, b = day.slice(-80), n = b.length; if (n < 5) return '';
   const bx = v.box, lines = [];
   if (bx) {
     lines.push([bx.top, '고점', '#ff7468'], [bx.bottom, '저점', '#4df5ae']);
-    if (!bx.ended) lines.push([v.sell, '매도점', '#ff9d94'], [v.buy, '매수점', '#8dfbcb']);
+    if (!bx.ended) lines.push([v.sell, '매도존', '#ff9d94'], [v.buy, '매수점', '#8dfbcb']);
     if (v.bad != null) lines.push([v.bad, '틀린 가격', '#c7a6ff']);
   }
   const sp = v.sup && v.sup.kind !== '박스 저점' && v.sup.top >= v.price * 0.8 ? v.sup : null; if (sp) lines.push([sp.top, '지지선', '#66cbff']);
+  if (v.line != null) lines.push([v.line, '20일선', '#ff9f43']);
   lines.push([v.price, '지금', '#ffd23f']);
   let lo = Math.min(...b.map(x => x.l), ...lines.map(x => x[0])), hi = Math.max(...b.map(x => x.h), ...lines.map(x => x[0]));
   const g = (hi - lo) * 0.03; lo -= g; hi += g;
@@ -21,14 +22,16 @@ export function picture(name, day, v) {
   });
   const band = (p, q, c) => `<rect x="0" y="${y(p)}" width="${W - R}" height="${Math.max(1, y(q) - y(p)).toFixed(1)}" fill="${c}"/>`;
   const k = bx?.ref ? '1a' : '33', zones = bx && !bx.ended ? band(bx.top, v.sell, '#ff7468' + k) + band(v.buy, bx.bottom, '#4df5ae' + k) : '';
+  const all = day.length - n, avg = b.map((_, i) => all + i < 19 ? null : day.slice(all + i - 19, all + i + 1).reduce((s, q) => s + q.c, 0) / 20), pts = avg.map((q, i) => q == null || q < lo || q > hi ? '' : `${i && avg[i - 1] != null && avg[i - 1] >= lo && avg[i - 1] <= hi ? 'L' : 'M'}${x(i)} ${y(q)}`).join('');
+  const ma = v.line != null && pts ? `<path d="${pts}" fill="none" stroke="#ff9f43" stroke-width="2"/>` : '';
   const wall = sp ? band(sp.top, sp.bottom, '#66cbff33') : '';
   const lab = lines.map(([p, t, c]) => ({ p, t, c, y: y(p) })).sort((a, c) => a.y - c.y);
   for (let i = 0; i < lab.length; i++) lab[i].at = Math.max(lab[i].y, i ? lab[i - 1].at + 15 : T + 5);
   let max = H - 8; for (let i = lab.length - 1; i >= 0; i--) { lab[i].at = Math.min(lab[i].at, max); max = lab[i].at - 15; }
-  const draw = lab.map(l => `<path d="M0 ${l.y}H${W - R}L${W - R + 6} ${l.at.toFixed(1)}" fill="none" stroke="${l.c}" stroke-width="${l.t === '지금' ? 1.6 : 1.1}"${/고점|저점/.test(l.t) && !bx?.ended && !bx?.ref ? '' : ' stroke-dasharray="4 3"'}/><text x="${W - R + 8}" y="${(l.at + 4).toFixed(1)}" fill="${l.c}">${l.t} ${show(l.p)}</text>`).join('');
+  const draw = lab.map(l => `<path d="${l.t === '20일선' ? `M${W - R} ${l.y}` : `M0 ${l.y}H${W - R}`}L${W - R + 6} ${l.at.toFixed(1)}" fill="none" stroke="${l.c}" stroke-width="${l.t === '지금' ? 1.6 : 1.1}"${/고점|저점/.test(l.t) && !bx?.ended && !bx?.ref ? '' : ' stroke-dasharray="4 3"'}/><text x="${W - R + 8}" y="${(l.at + 4).toFixed(1)}" fill="${l.c}">${l.t} ${show(l.p)}</text>`).join('');
   let dot = '';
   if (v.signal) { const i = b.findLastIndex(k => k.t <= v.signal.t); if (i >= 0) dot = `<path d="M${x(i)} ${y(b[i].l) + 5}l6 10h-12z" fill="#ffd23f"/>`; }
   const d = t => { const q = new Date(t); return `${q.getUTCMonth() + 1}/${q.getUTCDate()}`; };
   const days = [0, Math.floor(n / 2)].map(i => `<text x="${i ? x(i) : 2}" y="${H - 5}" fill="#bddccd">${d(b[i].t)}</text>`).join('') + `<text x="${W - R - 4}" y="${H - 5}" text-anchor="end" fill="#bddccd">${d(b[n - 1].t)}</text>`;
-  return `<svg class="gd-pic" viewBox="0 0 ${W} ${H}" role="img" aria-label="${name.replace(/[<>&"]/g, '')} 일봉 박스 그림" font-size="11.5" font-weight="700">${zones}${wall}<path d="${up}" stroke="#4df5ae" fill="#4df5ae" stroke-width=".9"/><path d="${dn}" stroke="#ff7468" fill="#ff7468" stroke-width=".9"/>${draw}${dot}${days}</svg>`;
+  return `<svg class="gd-pic" viewBox="0 0 ${W} ${H}" role="img" aria-label="${name.replace(/[<>&"]/g, '')} 일봉 박스 그림" font-size="11.5" font-weight="700">${zones}${wall}<path d="${up}" stroke="#4df5ae" fill="#4df5ae" stroke-width=".9"/><path d="${dn}" stroke="#ff7468" fill="#ff7468" stroke-width=".9"/>${ma}${draw}${dot}${days}</svg>`;
 }

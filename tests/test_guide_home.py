@@ -9,7 +9,7 @@ import market_regime as m  # noqa: E402
 import oco_home as o  # noqa: E402
 
 NOW = 1_800_000_000
-LIGHT = {"color": "red", "title": "나눠서 정리할 자리", "text": "글"}
+LIGHT = {"color": "red", "title": "새로 사지 않기", "text": "글"}
 
 
 def coin(verdict="buy", ex="up", **kw):
@@ -31,6 +31,7 @@ def test_gate_only_when_blocked_and_fresh():
     assert g.center_gate(sample(), NOW) is None
     assert g.center_gate(sample("TRIM", True), NOW)[0] == "PROTECT"
     assert g.center_gate(sample("RISK", True), NOW)[0] == "BLOCK"
+    assert g.center_gate(sample("DOWN", True), NOW)[0] == "BLOCK"
     assert g.center_gate(sample("TRIM", True), NOW + 10 * 3600) is None
     assert g.center_gate(sample("TRIM", True), NOW - 60) is None
     assert g.center_gate({}, NOW) is None
@@ -43,11 +44,19 @@ def test_stale_guide_hides_every_signal():
 
 def test_buy_card_shows_points_and_past_record():
     out = g.block(sample(), PAST, NOW)
-    for word in ("저점", "매수점", "매도점", "고점", "틀린 가격", "74번 중 14번", "낫지 않았어요"):
+    for word in ("저점", "매수점", "매도존", "고점", "틀린 가격", "74번 중 14번", "낫지 않았어요"):
         assert word in out
     assert 'data-plan="now"' in out and "<b>코인" not in out.replace("<b>&lt;b&gt;코인", "")
     assert 'data-plan="now"' not in g.block(sample("TRIM", True), PAST, NOW)
     assert 'data-plan="later"' in g.block(sample(coins=[coin("sell")]), PAST, NOW)
+
+
+def test_sell_line_and_account_are_shown():
+    acc = {"from": 1, "n": 9, "year": .16, "down": -.37, "btcYear": .01, "btcDown": -.67}
+    out = g.block(sample(coins=[coin("hot", line=95.0)]), {**PAST, "account": [acc, acc]}, NOW)
+    for word in ("위쪽, 들고 가기", "파는 선", "95원", "+16.0%", "-37.0%", "+1.0%", "살아남은"):
+        assert word in out
+    assert "파는 선" not in g.block(sample(coins=[coin("wait", line=120.0)]), PAST, NOW)
 
 
 def test_every_verdict_renders_without_optional_parts():
