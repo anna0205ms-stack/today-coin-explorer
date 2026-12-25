@@ -111,12 +111,13 @@ def simulate(signals: dict, bars: dict, index: list, start: str) -> dict:
 
 
 def vote(start: str, end: str) -> dict | None:
-    """큰돈 자리 표결. 해외 자료를 못 받아도 거름망은 그대로 나오게 한다."""
+    """이번 달 돈 나누기. 해외 자료를 못 받아도 거름망은 그대로 나오게 한다."""
     import ojutam_money
     try:
-        begin = (datetime.strptime(start, "%Y%m%d") - timedelta(days=430)).strftime("%Y%m%d")
+        begin = (datetime.strptime(start, "%Y%m%d") - timedelta(days=620)).strftime("%Y%m%d")
         index = [r for r in fetch_bars("KOSPI", begin, end) if r[0] <= end]
-        return ojutam_money.money(index, *ojutam_money.fetch_us(begin, end), start)
+        funds = {k: [r for r in fetch_bars(code, start, end) if r[0] <= end] for k, (code, _) in ojutam_money.FUNDS.items()}
+        return ojutam_money.money(index, *ojutam_money.fetch_us(begin, end), funds, start)
     except Exception as e:
         print("OJUTAM money skipped:", e)
         return None

@@ -188,15 +188,35 @@ class MoneyVoteTests(unittest.TestCase):
         ds = [d.strftime("%Y%m%d") for d in days]
         return [[d, 0, 0, 0, 100 * k_step ** i, 0] for i, d in enumerate(ds)], {d: 100 * u_step ** i for i, d in enumerate(ds)}, {d: 1000.0 for d in ds}, ds
 
-    def test_stronger_market_gets_all_votes_and_return_follows_it(self):
+    def test_calm_market_keeps_full_stock_share_for_the_stronger_side(self):
         import ojutam_money as om
-        index, spx, fx, ds = self.rows(1.0, 1.001)
-        m = om.money(index, spx, fx, ds[-6])
-        self.assertEqual(m["us"], 4)
-        self.assertLess(m["date"][:6], ds[-1][:6])  # 끝나지 않은 달로는 정하지 않는다
-        self.assertAlmostEqual(m["ret"], (1.001 ** 5 - 1) * 100, places=6)
-        index, spx, fx, ds = self.rows(1.001, 1.0)
-        self.assertEqual(om.money(index, spx, fx, ds[-6])["us"], 0)
+        for steps, side in (((1.0, 1.001), "us"), ((1.001, 1.0), "kospi")):
+            index, spx, fx, ds = self.rows(*steps, n=420)
+            w = om.plan(om.align(index, spx, fx))
+            last = w[max(w)]
+            self.assertAlmostEqual(last[side], 0.6)
+            self.assertAlmostEqual(last["cash"], 0)
+            self.assertLess(max(w)[:6], ds[-1][:6])  # 끝나지 않은 달로는 정하지 않는다
+
+    def test_wild_market_moves_stock_money_to_cash(self):
+        import ojutam_money as om
+        index, spx, fx, ds = self.rows(1.0, 1.001, n=420)
+        spx = {d: v * (1.03 if i % 2 else 1) for i, (d, v) in enumerate(spx.items())}
+        w = om.plan(om.align(index, spx, fx))
+        last = w[max(w)]
+        self.assertLess(last["us"], 0.3)
+        self.assertAlmostEqual(sum(last[k] for k in ("us", "kospi", "gold", "bond", "cash")), 1)
+
+    def test_ledger_buys_after_start_and_charges_cost(self):
+        import ojutam_money as om
+        w = {"20260130": {"us": .6, "kospi": 0, "gold": .2, "bond": .2, "cash": 0}}
+        days = ["20260202", "20260203", "20260204"]
+        flat = [[d, 0, 0, 0, 100.0] for d in days]
+        up = [[d, 0, 0, 0, p] for d, p in zip(days, (50.0, 100.0, 110.0))]
+        curve = om.ledger(w, {"us": up, "kospi": flat, "gold": flat, "bond": flat}, days, "20260202")
+        self.assertEqual([c[0] for c in curve], days)
+        self.assertAlmostEqual(curve[1][1], 1 - om.COST)  # 시작 전에 오른 것은 세지 않는다
+        self.assertAlmostEqual(curve[2][1], 1 - om.COST + .06)
 
     def test_us_close_of_the_same_day_is_not_used(self):
         import ojutam_money as om
@@ -205,9 +225,10 @@ class MoneyVoteTests(unittest.TestCase):
 
     def test_block_shows_split_and_warning(self):
         import ojutam_money as om
-        text = om.money_block({"date": "20261130", "us": 3, "ret": 0, "votes": [{"m": m, "win": "us" if m < 12 else "kospi"} for m in (3, 6, 9, 12)]})
-        self.assertIn("미국 S&P500 75% · 코스피 25%", text)
-        self.assertIn("폭락을 피해 주는 규칙은 아니에요", text)
+        text = om.money_block({"date": "20261130", "swing": 39.0, "parts": {"us": 17, "kospi": 6, "gold": 20, "bond": 20, "cash": 37}, "ret": 0, "votes": [{"m": m, "win": "us" if m < 12 else "kospi"} for m in (3, 6, 9, 12)]})
+        self.assertIn("17% · 170만 원", text)
+        self.assertIn("미국 3표, 코스피 1표", text)
+        self.assertIn("보장하지 않아요", text)
 
 
 UPBIT_ROW = {"종목명": "칼데라", "코드": "KRW-ERA", "점수": 5.5, "위치분류": "매수존·확인대기", "실전진입판정": "관망", "현재가": 63.3,

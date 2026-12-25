@@ -75,7 +75,7 @@ def paper_block(p: dict, money: dict | None = None) -> str:
     hold = "".join(f'<li>{esc(h["name"])} {pct((h["last"] / h["buy"] - 1) * 100)}{" · 다음 날 팔 차례" if h["exit"] else ""}</li>' for h in p["hold"])
     done = f'<p class="oh-note">끝난 매매 {p["trades"]}번 중 {p["wins"]}번 벌었어요.</p>' if p["trades"] else ""
     first = f'{p["days"]}거래일째' if p["days"] else "다음 거래일 아침부터 사기 시작해요"
-    return f'''<section class="oh-perf of-paper"><h2>모의 매매 성적</h2><p class="oh-note">가짜 돈 1,000만 원을 10칸으로 나눠 거름망 종목을 그대로 사고팔아요. {first}.</p><p class="of-big">{won(p["money"])}원</p><div>거름망 {pct(p["ret"])} · 코스피 {pct(p["kospi"])}{" · 표결 " + pct(money["ret"]) if money else ""}</div>{svg}<ul>{hold}</ul>{done}<p class="oh-note">{md(p["start"])}부터 기록. 한 번 사거나 팔 때 0.15%를 비용으로 뺐어요.</p></section>'''
+    return f'''<section class="oh-perf of-paper"><h2>모의 매매 성적</h2><p class="oh-note">가짜 돈 1,000만 원을 10칸으로 나눠 거름망 종목을 그대로 사고팔아요. {first}.</p><p class="of-big">{won(p["money"])}원</p><div>거름망 {pct(p["ret"])} · 코스피 {pct(p["kospi"])}{" · 돈 나누기 " + pct(money["ret"]) if money else ""}</div>{svg}<ul>{hold}</ul>{done}<p class="oh-note">{md(p["start"])}부터 기록. 한 번 사거나 팔 때 0.15%를 비용으로 뺐어요.</p></section>'''
 
 
 def box_levels(frames: dict, d: dict) -> dict:

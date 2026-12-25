@@ -1,17 +1,23 @@
-"""큰돈 자리 표결: 최근 3·6·9·12개월 동안 코스피와 미국 S&P500(원화) 중 더 센 쪽에 한 표씩. 표는 매달 마지막 거래일 종가로 한 번만 정한다.
+"""돈 나누기: 주식 60, 금 20, 미국 국채 20에서 시작해 한 달에 한 번만 다시 맞춘다.
 
-기간 하나를 고르지 않고 네 개를 똑같이 쓴다. 성적(PAST)은 research/oju-test/mom3.py에서 계산한 값이고 배당은 양쪽 다 뺐다.
+주식 60은 최근 3·6·9·12개월 동안 코스피와 미국 S&P500(원화) 중 더 센 쪽에 한 표씩 줘서 나누고,
+그 묶음이 최근 60거래일 동안 연 15%보다 크게 흔들렸으면 그만큼 줄여 현금으로 둔다.
+성적(PAST)은 research/oju-test/div2.py, tax.py에서 계산한 값(2005~2026, 세금 전, 주식 배당 제외, 현금 이자 0)이다.
 """
 from __future__ import annotations
 
 import html
+import statistics
 import time
 
 import requests
 
 LOOKBACK = {3: 61, 6: 123, 9: 184, 12: 246}  # 개월: 거래일
 COST = 0.002  # 옮긴 금액에 대한 비용
-PAST = {"표결": (13.1, 10.7, -46), "미국 S&P500만": (7.9, 6.8, -32), "코스피만": (5.9, None, -55)}  # 2005~2026 몇 배, 세금 뺀 뒤, 가장 크게 빠진 폭
+STOCK, GOLD, BOND = 0.6, 0.2, 0.2
+CALM, CALM_DAYS = 0.15, 60  # 주식 묶음이 1년에 이만큼 넘게 흔들리면 줄인다
+FUNDS = {"us": ("360750", "미국 S&P500"), "kospi": ("069500", "코스피200"), "gold": ("411060", "금"), "bond": ("305080", "미국 국채")}  # 모의 장부가 값을 가져오는 상장 상품
+PAST = {"이 나누기": (7.9, -19, 0), "미국 S&P500만": (7.9, -32, 11), "코스피만": (5.9, -55, 24)}  # 몇 배, 가장 크게 빠진 폭, 3년 들고 손해 볼 확률
 
 
 def get(url: str, **params) -> list:
@@ -60,37 +66,70 @@ def vote_at(rows: list, i: int) -> list | None:
     return out
 
 
-def money(index: list, spx: dict, fx: dict, start: str) -> dict:
-    """마지막으로 끝난 달의 표결과, start 이후 표결대로 옮겼을 때의 수익률."""
-    rows = align(index, spx, fx)
-    ends = [i for i in range(len(rows) - 1) if rows[i][0][:6] != rows[i + 1][0][:6]]
-    votes = {i: v for i in ends if (v := vote_at(rows, i))}
-    if not votes:
-        raise RuntimeError("표결에 쓸 12개월 자료가 모자랍니다")
-    share = lambda v: sum(x["win"] == "us" for x in v) / len(v)
-    value, weight = 1.0, None
+def plan(rows: list) -> dict:
+    """마지막으로 끝난 달까지의 월말별 비중. {날짜: {us, kospi, gold, bond, cash, votes, scale}}"""
+    ends = {i for i in range(len(rows) - 1) if rows[i][0][:6] != rows[i + 1][0][:6]}
+    out, daily, stock_us, pending = {}, [], None, None
     for i in range(1, len(rows)):
-        if rows[i - 1][0] >= start and weight is not None:
-            value *= 1 + weight * (rows[i][2] / rows[i - 1][2] - 1) + (1 - weight) * (rows[i][1] / rows[i - 1][1] - 1)
-        if i - 1 in votes:  # 월말에 정하고 다음 달 첫 거래일 종가에 옮긴다
-            new = share(votes[i - 1])
-            if weight is not None and rows[i][0] > start:
-                value *= 1 - COST * 2 * abs(new - weight)
-            weight = new
-    last = max(votes)
-    return {"date": rows[last][0], "votes": votes[last], "us": round(share(votes[last]) * 4), "ret": (value - 1) * 100}
+        if stock_us is not None:
+            daily.append(stock_us * (rows[i][2] / rows[i - 1][2] - 1) + (1 - stock_us) * (rows[i][1] / rows[i - 1][1] - 1))
+        if pending is not None:  # 월말에 정하고 다음 거래일 종가에 옮긴다
+            stock_us, pending = pending, None
+        if i in ends and (votes := vote_at(rows, i)):
+            pending = sum(v["win"] == "us" for v in votes) / len(votes)
+            if len(daily) < CALM_DAYS:
+                continue
+            swing = statistics.stdev(daily[-CALM_DAYS:]) * 246 ** .5
+            scale = min(1.0, CALM / swing) if swing else 1.0
+            stock = STOCK * scale
+            out[rows[i][0]] = {"us": stock * pending, "kospi": stock * (1 - pending), "gold": GOLD, "bond": BOND, "cash": STOCK - stock, "votes": votes, "scale": scale, "swing": swing * 100}
+    return out
 
 
-CSS = """<style>.om{padding:18px;border:2px solid var(--sun);border-radius:18px;background:var(--card);margin-bottom:18px}.om h2{margin:0}.om p{margin:6px 0;font-size:14px;line-height:1.6;color:var(--mute)}
-.om-bar{display:flex;gap:4px;margin:12px 0 8px}.om-bar span{flex:1;min-width:0;padding:9px 4px;border-radius:10px;text-align:center;font-size:13px;line-height:1.4;font-weight:800;color:#06241b;background:#8fb8ff}.om-bar .k{background:#4df5ae}.om-bar small{display:block;font-weight:600}
-.om table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}.om td,.om th{padding:6px 4px;border-top:1px solid var(--line);text-align:right}.om td:first-child,.om th:first-child{text-align:left}.om .om-warn{color:var(--ink)}</style>"""
+def ledger(weights: dict, funds: dict, days: list, start: str) -> list:
+    """start 다음 거래일 종가에 처음 사고, 달이 바뀌면 첫 거래일 종가에 다시 맞춘다. [[날짜, 1에서 시작한 돈]]"""
+    held, cash, total, used, curve = {}, 1.0, 1.0, None, [[start, 1.0]]
+    price = {k: dict((r[0], r[4]) for r in b) for k, b in funds.items()}
+    last: dict = {}
+    for day in days:
+        now = {k: price[k].get(day, last.get(k)) for k in price}
+        if day > start and all(now.values()):
+            total = cash + sum(q * now[k] for k, q in held.items())
+            key = max((d for d in weights if d < day), default=None)
+            if key and key != used:
+                target = {k: total * weights[key][k] for k in now}
+                fee = COST * sum(abs(target[k] - held.get(k, 0) * now[k]) for k in now)
+                held, used = {k: target[k] / now[k] for k in now}, key
+                cash = total - sum(target.values()) - fee
+                total -= fee
+            curve.append([day, total])
+        last = {k: v for k, v in now.items() if v}
+    return curve
+
+
+def money(index: list, spx: dict, fx: dict, funds: dict, start: str) -> dict:
+    rows = align(index, spx, fx)
+    weights = plan(rows)
+    if not weights:
+        raise RuntimeError("비중을 정할 자료가 모자랍니다")
+    curve = ledger(weights, funds, [r[0] for r in rows], start)
+    last = max(weights)
+    parts = {k: round(weights[last][k] * 100) for k in ("us", "kospi", "gold", "bond")}
+    return {"date": last, "votes": weights[last]["votes"], "swing": round(weights[last]["swing"], 1), "parts": {**parts, "cash": 100 - sum(parts.values())}, "ret": (curve[-1][1] - 1) * 100, "curve": curve[-250:]}
+
+
+CSS = """<style>.om{padding:18px;border:2px solid var(--sun);border-radius:18px;background:var(--card);margin-bottom:18px}.om h2{margin:0}.om p{margin:6px 0;font-size:14px;line-height:1.6;color:var(--mute)}.om b{color:var(--ink)}
+.om-list{display:grid;gap:7px;margin:14px 0}.om-list div{display:grid;grid-template-columns:96px 1fr 128px;gap:8px;align-items:center;font-size:14px;font-weight:700}.om-list i{display:block;height:16px;border-radius:6px;min-width:3px}.om-list span:last-child{text-align:right;white-space:nowrap}
+.om table{width:100%;border-collapse:collapse;font-size:13.5px;margin:10px 0}.om td,.om th{padding:6px 4px;border-top:1px solid var(--line);text-align:right}.om td:first-child,.om th:first-child{text-align:left}.om .om-warn{color:var(--ink)}</style>"""
+LOOK = {"us": ("미국 S&P500", "#8fb8ff"), "kospi": ("코스피", "#4df5ae"), "gold": ("금", "#ffd23f"), "bond": ("미국 국채", "#d9a7ff"), "cash": ("현금", "#a9bdb4")}
 
 
 def money_block(m: dict) -> str:
-    us, k = m["us"], 4 - m["us"]
-    bar = "".join(f'<span class="{"k" if v["win"] == "kospi" else "u"}">{"코스피" if v["win"] == "kospi" else "미국"}<small>{v["m"]}개월</small></span>' for v in m["votes"])
-    parts = " · ".join(f"{n} {c * 25}%" for n, c in (("미국 S&P500", us), ("코스피", k)) if c)
-    table = "".join(f"<tr><td>{html.escape(n)}</td><td>{x}배{f' (세금 빼면 {t}배)' if t else ''}</td><td>{d}%</td></tr>" for n, (x, t, d) in PAST.items())
-    d = m["date"]
-    return f'''{CSS}<section class="om"><h2>큰돈 자리 표결: {parts}</h2><p>3·6·9·12개월 동안 더 센 시장에 한 표씩 줘요. 한 달에 한 번만 봐요. ({int(d[4:6])}/{int(d[6:])} 종가 기준)</p><div class="om-bar">{bar}</div>
-<table><tr><th>2005~2026년</th><th>돈이 몇 배</th><th>가장 크게 빠졌을 때</th></tr>{table}</table><p class="om-warn">폭락을 피해 주는 규칙은 아니에요. 과거에 반 가까이 빠진 적이 있으니 오래 안 쓸 돈만 해당돼요.</p></section>'''
+    p, d, top = m["parts"], m["date"], max(m["parts"].values())
+    bars = "".join(f'<div><span>{LOOK[k][0]}</span><i style="width:{p[k] / top * 100:.0f}%;background:{LOOK[k][1]}"></i><span>{p[k]}% · {p[k] * 10}만 원</span></div>' for k in LOOK if p[k])
+    us = sum(v["win"] == "us" for v in m["votes"])
+    calm = f"주식이 평소보다 크게 흔들려서(1년에 {m['swing']:.0f}% 폭) 주식을 줄이고 현금을 늘렸어요." if p["cash"] else "주식이 잔잔해서 줄이지 않았어요."
+    table = "".join(f"<tr><td>{html.escape(n)}</td><td>{x}배</td><td>{w}%</td><td>{r}%</td></tr>" for n, (x, w, r) in PAST.items())
+    return f'''{CSS}<section class="om"><h2>이번 달 돈 나누기</h2><p>1,000만 원이라면 이렇게예요. 한 달에 한 번만 바꿔요. ({int(d[4:6])}/{int(d[6:])} 종가 기준)</p><div class="om-list">{bars}</div>
+<p><b>주식 자리:</b> 3·6·9·12개월 힘겨루기에서 미국 {us}표, 코스피 {4 - us}표. {calm}</p>
+<table><tr><th>2005~2026년</th><th>돈이 몇 배</th><th>가장 크게<br>빠졌을 때</th><th>3년 뒤 손해<br>였던 비율</th></tr>{table}</table><p class="om-warn">세금 전 과거 성적이고 앞으로를 보장하지 않아요. 코스피가 크게 오르는 해에는 덜 벌어요.</p></section>'''
