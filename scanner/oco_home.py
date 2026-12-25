@@ -141,9 +141,15 @@ def block(upbit: list[dict], binance: list[dict], day: str, guide: str = "") -> 
 
 OC_JS = """(()=>{const r=document.querySelector('.oc');if(!r)return;
 const st=()=>{const c=document.getElementById('stageCode'),n=document.getElementById('stageName'),o=document.getElementById('ocStage');if(c&&n&&o&&c.textContent.trim()&&!/^M-/.test(c.textContent)){o.textContent=c.textContent.trim()+' '+n.textContent.trim();return true}};
-let k=0;const t=setInterval(()=>{if(st()||++k>20)clearInterval(t)},500);r.addEventListener('click',e=>{const b=e.target.closest('[data-ocx]');if(!b)return;
-r.querySelectorAll('[data-ocx]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
-r.querySelectorAll('[data-ocl]').forEach(l=>l.hidden=l.dataset.ocl!==b.dataset.ocx);});})();"""
+let k=0;const t=setInterval(()=>{if(st()||++k>20)clearInterval(t)},500);// 업비트와 바이낸스는 화면 전체가 같이 바뀐다: 머리글 버튼, 길라잡이, 오늘 볼 코인, 계산기, 메뉴 링크
+const all=q=>[...document.querySelectorAll(q)],nav=all('.nav a').filter(a=>a.getAttribute('href')!=='index.html').map(a=>[a,a.getAttribute('href')]);
+const pick=(x,keep)=>{all('[data-gdx],[data-ocx]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.gdx||b.dataset.ocx)===x)));
+all('[data-gdl],[data-ocl]').forEach(l=>l.hidden=(l.dataset.gdl||l.dataset.ocl)!==x);all('.exchange[data-x]').forEach(a=>a.classList.toggle('selected',a.dataset.x===x));
+nav.forEach(([a,h])=>a.setAttribute('href',(x==='bn'?'binance/':'')+h));
+const s=document.getElementById('gdPick'),i=all('.gd-go').findIndex(b=>(b.dataset.cur==='원')===(x==='up'));if(s){s.value=i<0?(x==='up'?'원':'USDT'):String(i);s.dispatchEvent(new Event('change'))}
+if(keep)history.replaceState(null,'',x==='bn'?'?x=bn':location.pathname)};
+document.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;const b=e.target.closest('[data-gdx],[data-ocx],.exchange[data-x]');if(!b)return;if(b.dataset.x)e.preventDefault();pick(b.dataset.gdx||b.dataset.ocx||b.dataset.x,true)});
+if(new URLSearchParams(location.search).get('x')==='bn')pick('bn');})();"""
 
 
 def _shared_css() -> str:
@@ -163,6 +169,7 @@ body{background:radial-gradient(circle at 8% -8%,#15694d 0,transparent 36%),radi
 .oh.oc{display:block;margin:12px 12px 4px;max-width:1576px}
 .oc .oh-head{align-items:flex-end}.oc .oh-switch button{min-height:42px}
 .oc .oh-hold{margin-bottom:12px}
+.exchange.binance.selected{background:#332604;border-color:#ffd23f}
 .oc-stage{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:12px 16px;border:2px solid #ffd23f;border-radius:14px;background:#2b2a0c;color:#bddccd;font-weight:700;text-decoration:none}.oc-stage b{color:#ffd23f;font-size:18px}.oc-stage span{margin-left:auto;font-size:13px}
 """)
 

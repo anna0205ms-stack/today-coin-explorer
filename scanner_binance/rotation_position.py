@@ -183,6 +183,14 @@ def main():
             else:
                 raise
 
+    # 바이낸스 작업의 마지막 단계: 업비트와 같은 머리글과 메뉴를 입힌다.
+    try:
+        sys.path.insert(0, str(ROOT / 'scanner'))
+        import oco_frame
+        oco_frame.apply(True)
+    except Exception as exc:
+        print(f'공통 틀 건너뜀(이전 모양으로 배포됩니다): {type(exc).__name__} {exc}')
+
 
 if __name__ == '__main__':
     main()

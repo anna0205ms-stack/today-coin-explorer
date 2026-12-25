@@ -50,7 +50,7 @@ def patch(path: Path, is_binance: bool = False, is_main: bool = False):
         path.write_text(text, encoding="utf-8")
         return
     if is_binance:
-        bar = header("../index.html", "../scan.html", "scan.html", image_src, "binance")
+        bar = header("../index.html?x=bn", "../scan.html", "scan.html", image_src, "binance")
     elif is_main:
         bar = header("index.html", "scan.html", "binance/scan.html", image_src, "")
     else:

@@ -16,6 +16,7 @@ from scanner_binance.binance_spot_scanner import fetch_klines
 
 OUT = ROOT / "outputs" / "binance"
 LATEST = OUT / "latest.json"
+HOME = "../index.html?x=bn"  # 오코탐 메인을 바이낸스 쪽으로 연다
 HISTORY = ROOT / "history" / "binance" / "snapshots.json"
 
 D_STAGE_LABELS = {
@@ -36,6 +37,24 @@ def read_json(path: Path, default):
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return copy.deepcopy(default)
+
+
+def korean_names(rows: list[dict]) -> dict[str, dict]:
+    """업비트에도 있는 코인이면 한글 이름을 붙인다. 티커만 같은 다른 코인을 막으려고, 원/달러로 바꾼 가격이 15% 안으로 맞을 때만 쓴다."""
+    names = read_json(ROOT / "outputs" / "market_names.json", {})
+    coins = (read_json(ROOT / "outputs" / "rotation_position.json", {}) or {}).get("coins") or []
+    names = {k.removeprefix("KRW-"): v for k, v in names.items()}
+    names.update({c["symbol"]: {"korean_name": c["name"]} for c in coins if c.get("symbol") and c.get("name") and c["symbol"] not in names})
+    won = {c.get("symbol"): c.get("price") for c in coins}
+    ratio = {}
+    for row in rows:
+        base = str(row.get("market") or "").removesuffix("USDT")
+        if won.get(base) and row.get("price"):
+            ratio[base] = won[base] / row["price"]
+    if len(ratio) < 5:
+        return {}
+    middle = sorted(ratio.values())[len(ratio) // 2]
+    return {b: names[b] for b, v in ratio.items() if abs(v / middle - 1) <= 0.15 and b in names}
 
 
 def completed_slot(value: str | None) -> tuple[str, str]:
@@ -62,6 +81,12 @@ def adapt_latest(raw: dict) -> dict:
     snap["alt_policy"] = {"size_pct": regime.get("alt_entry_limit_pct")}
     snap.setdefault("candidates", [])
     snap.setdefault("counts", {})
+    names = korean_names(snap["candidates"])
+    for row in snap["candidates"]:
+        base = str(row.get("market") or "").removesuffix("USDT")
+        found = names.get(base) or {}
+        row["name"] = found.get("korean_name") or base
+        row["english_name"] = found.get("english_name") or row.get("english_name") or base
     return snap
 
 
@@ -193,7 +218,7 @@ def binanceize(page: str) -> str:
         ("업비트에서", "BINANCE에서"),
         ("업비트", "BINANCE"),
         ('src="assets/', 'src="../assets/'),
-        ('href="index.html">메인 대시보드', 'href="../index.html">메인 대시보드'),
+        ('href="index.html">메인 대시보드', f'href="{HOME}">메인 대시보드'),
     ]
     for old, new in replacements:
         page = page.replace(old, new)
@@ -204,6 +229,21 @@ def binanceize(page: str) -> str:
 def binance_main_page(snapshot: dict, btc: dict) -> str:
     """UPBIT 전체 스캔과 동일한 레이아웃/구성을 그대로 사용하고 데이터만 Binance로 바꾼다."""
     return binanceize(up.main_page(snapshot, btc))
+
+def home_page() -> str:
+    """바이낸스 메인은 따로 만들지 않는다. 오코탐 메인을 바이낸스로 열어 신호등, 길라잡이, 계산기를 늘 똑같이 쓴다."""
+    return (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>바이낸스 메인 | 오늘의 코인 탐험대</title><script>location.replace("{HOME}")</script>'
+            f'<meta http-equiv="refresh" content="0;url={HOME}"></head><body><a href="{HOME}">바이낸스 메인으로 가기</a></body></html>')
+
+
+def validation_page(snapshot: dict) -> str:
+    """바이낸스 후보는 24/72시간 결과를 아직 채점하지 않는다. 빈 성적을 만들지 않고 있는 성적으로 안내한다."""
+    body = up.page_intro("성과 검증", "바이낸스 후보가 뜬 뒤 어떻게 됐는지 보는 곳", "아직 준비 중")
+    body += ('<section class="panel"><h2>바이낸스 후보는 아직 채점하지 않아요</h2><p>후보 기록은 쌓이고 있지만, 목표나 손절에 닿았는지는 아직 계산하지 않았어요. 그래서 승률을 보여주지 않아요.</p>'
+             f'<p><a class="filter" href="{HOME}#gd-score">신호 성적표 보기</a> <a class="filter" href="../validation.html">업비트 성과 검증 보기</a></p>'
+             '<p class="help-note">신호 성적표는 바이낸스 큰 알트 10개의 지난 봉으로 다시 계산한 성적이에요.</p></section>')
+    return up.shell("성과 검증", body, snapshot, "validation")
+
 
 def render():
     OUT.mkdir(parents=True, exist_ok=True)
@@ -226,7 +266,8 @@ def render():
     btc = snapshot.get("btc") or {}
 
     pages: dict[str, str] = {
-        "index.html": binance_main_page(snapshot, btc),
+        "index.html": home_page(),
+        "validation.html": validation_page(snapshot).replace('href="index.html">메인', f'href="{HOME}">메인').replace('src="assets/', 'src="../assets/'),
         "scan.html": binance_main_page(snapshot, btc),
         "watchlist.html": binanceize(up.watchlist_page(watch, snapshot)),
         "history.html": binanceize(up.history_page(history)),
@@ -243,7 +284,7 @@ def render():
     # Fail the scan before publishing if either half of the tracker is missing.
     if not (OUT / "trade_tracker.js").is_file():
         raise RuntimeError("BINANCE tracker script was not generated")
-    for name in ("index.html", "scan.html", "watchlist.html"):
+    for name in ("scan.html", "watchlist.html"):
         if "window.OKO_TRACK_DATA=" not in pages[name] or 'src="trade_tracker.js' not in pages[name]:
             raise RuntimeError(f"BINANCE tracker is incomplete in {name}")
 
