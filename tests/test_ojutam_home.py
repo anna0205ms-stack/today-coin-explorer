@@ -12,6 +12,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scanner"))
 import ojutam_krx_daily as app
 import ojutam_home as home
+import ojutam_skin
 import ojutam_session as session
 import release_footer
 import oco_home
@@ -204,6 +205,17 @@ class HomePageTests(unittest.TestCase):
         self.assertIn('id="oh-hold"', page)
         self.assertIn('<img class="oh-cat"', page)
         self.assertIn("ojutamHoldingsKR", page)
+
+
+class SkinTests(unittest.TestCase):
+    def test_every_page_gets_the_same_skin_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("scan.html", "type_a.html", "history.html"):
+                (Path(tmp) / name).write_text("<html><head></head><body></body></html>", encoding="utf-8")
+            self.assertEqual([ojutam_skin.apply(Path(tmp)) for _ in range(2)], [3, 3])
+            pages = [p.read_text(encoding="utf-8") for p in Path(tmp).glob("*.html")]
+            self.assertEqual(len(set(pages)), 1)
+            self.assertEqual(pages[0].count('id="ojutam-skin"'), 1)
 
 
 class ReleaseFooterTests(unittest.TestCase):

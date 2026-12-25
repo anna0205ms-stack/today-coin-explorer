@@ -12,6 +12,7 @@ from datetime import date as Date
 from pathlib import Path
 
 import ojutam_filter_ui as filter_ui
+import ojutam_skin  # noqa: E402
 import ojutam_money
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -376,3 +377,4 @@ def build(market: str) -> None:
 if __name__ == "__main__":
     for name in MARKETS:
         build(name)
+        print("OJUTAM skin", name, ojutam_skin.apply(MARKETS[name]["dir"]))
