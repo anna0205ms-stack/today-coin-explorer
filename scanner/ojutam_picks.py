@@ -1,0 +1,162 @@
+"""오주탐 거름망: 시장 신호등 → 튼튼한 종목 → 자기 지지선 도착 → 반전 확인. 그리고 같은 규칙의 모의 매매 장부.
+
+실제 주문은 하지 않는다. 장부에는 날마다 고른 종목만 적고, 성적은 그때그때 일봉으로 처음부터 다시 계산한다.
+결과: outputs/ojutam/picks.json (화면용), history/ojutam_paper.json (고른 기록)
+"""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pandas as pd
+import requests
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "outputs" / "ojutam"
+PAPER = ROOT / "history" / "ojutam_paper.json"
+KST = timezone(timedelta(hours=9))
+STRONG = 0.70        # 튼튼함 상위 30%
+SLOTS = 10           # 모의 매매는 돈을 10칸으로 나눈다
+START_MONEY = 10_000_000
+FEE = 0.0015         # 한 번 사거나 팔 때 드는 비용(수수료·세금·미끄러짐)
+MA = 20              # 이 평균선 아래로 마감하면 다음 날 시가에 판다
+GRACE = 3            # 산 날을 1일째로 셀 때, 3일째까지는 손절가만 본다
+MAX_HOLD = 60
+
+
+def fetch_bars(symbol: str, start: str, end: str) -> list:
+    for attempt in range(3):
+        try:
+            res = requests.get("https://api.finance.naver.com/siseJson.naver", timeout=30, headers={"User-Agent": "Mozilla/5.0"},
+                               params={"symbol": symbol, "requestType": 1, "startTime": start, "endTime": end, "timeframe": "day"})
+            res.raise_for_status()
+            rows = re.findall(r'\["(\d{8})", ([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+)', res.text)
+            return [[d, *map(float, r)] for d, *r in rows if float(r[0]) > 0 and float(r[1]) > 0 and float(r[2]) > 0]
+        except requests.RequestException:
+            time.sleep(1 + attempt)
+    return []
+
+
+def factors(bars: list, last: str) -> dict | None:
+    """튼튼함 재료. 거래가 적거나, 1년 치가 없거나, 최근 1년에 하루 32% 넘게 튄 종목은 뺀다."""
+    if len(bars) < 200 or bars[-1][0] != last:
+        return None
+    f = pd.DataFrame(bars[-251:], columns=["d", "o", "h", "l", "c", "v"])
+    c, r = f.c, f.c.pct_change()
+    if (f.c * f.v).tail(20).median() < 3e9 or c.iloc[-1] < 1000 or r.tail(250).abs().max() > .32 or f.v.iloc[-1] <= 0:
+        return None
+    return {"up": c.iloc[-6] / c.iloc[-126] - 1, "calm": -r.tail(60).std(), "price": c.iloc[-1], "chg": r.iloc[-1] * 100, "ma": c.tail(MA).mean()}
+
+
+def strength(table: pd.DataFrame) -> pd.Series:
+    """6개월 상승 순위 + 덜 출렁이는 순위. 1에 가까울수록 튼튼하다."""
+    return (table.up.rank(pct=True) + table.calm.rank(pct=True)).rank(pct=True)
+
+
+def simulate(signals: dict, bars: dict, index: list, start: str) -> dict:
+    """고른 다음 날 시가에 사고, 손절가에 닿으면 그날, 20일선 아래로 마감하면 다음 날 시가에 판다."""
+    days = [r[0] for r in index if r[0] >= start]
+    at = {c: {r[0]: r for r in b} for c, b in bars.items()}
+    ma = {c: dict(zip((r[0] for r in b), pd.Series([r[4] for r in b]).rolling(MA).mean())) for c, b in bars.items()}
+    cash, pos, done, curve = float(START_MONEY), {}, [], []
+
+    def sell(code, price, day, why):
+        nonlocal cash
+        p = pos.pop(code)
+        cash += p["qty"] * price * (1 - FEE)
+        done.append({"code": code, "name": p["name"], "buy": p["buy"], "sell": price, "from": p["day"], "to": day, "why": why,
+                     "ret": (price * (1 - FEE) / (p["buy"] * (1 + FEE)) - 1) * 100})
+
+    for n, day in enumerate(days):
+        for code, p in list(pos.items()):  # 어제 마감 때 팔기로 한 것
+            row = at[code].get(day)
+            if row and p["exit"]:
+                sell(code, row[1], day, p["exit"])
+        if n:
+            equity = cash + sum(p["qty"] * p["last"] for p in pos.values())
+            for s in sorted(signals.get(days[n - 1], []), key=lambda s: -s["s"]):
+                row, prev = at.get(s["c"], {}).get(day), at.get(s["c"], {}).get(days[n - 1])
+                if s["c"] in pos or len(pos) >= SLOTS or not row or not prev:
+                    continue
+                stop = s["stop"] * prev[4] / s["p"]  # 액면분할로 과거 가격이 바뀌어도 비율은 그대로다
+                money = min(cash, equity / SLOTS)
+                if stop >= row[1] or money <= 0:
+                    continue
+                cash -= money
+                pos[s["c"]] = {"name": s["n"], "buy": row[1], "qty": money / (row[1] * (1 + FEE)), "stop": stop, "day": day, "held": 0, "last": row[1], "exit": ""}
+        for code, p in list(pos.items()):
+            row = at[code].get(day)
+            if not row:
+                continue
+            p["held"] += 1
+            if row[3] <= p["stop"]:
+                sell(code, min(row[1], p["stop"]), day, "손절가")
+                continue
+            p["last"] = row[4]
+            if p["held"] > GRACE and row[4] < ma[code][day]:
+                p["exit"] = "20일선 아래 마감"
+            elif p["held"] >= MAX_HOLD:
+                p["exit"] = f"{MAX_HOLD}일 지남"
+        curve.append([day, cash + sum(p["qty"] * p["last"] for p in pos.values())])
+    base = next((r[4] for r in index if r[0] == days[0]), None) if days else None
+    money = curve[-1][1] if curve else START_MONEY
+    return {"start": start, "days": max(0, len(days) - 1), "money": money, "ret": (money / START_MONEY - 1) * 100,
+            "kospi": (index[-1][4] / base - 1) * 100 if base else 0, "trades": len(done), "wins": sum(d["ret"] > 0 for d in done), "done": done[-20:],
+            "hold": [{"code": c, **{k: p[k] for k in ("name", "buy", "stop", "day", "last", "exit")}} for c, p in pos.items()], "curve": curve}
+
+
+def build() -> None:
+    from ojutam_krx_source import EXCLUDE_PATTERN, fetch_listing_any
+
+    now = datetime.now(KST)
+    start, end = (now - timedelta(days=1100)).strftime("%Y%m%d"), now.strftime("%Y%m%d")
+    closed = lambda b: [r for r in b if r[0] < end or now.hour >= 16]
+    index = {m: closed(fetch_bars(m, start, end)) for m in ("KOSPI", "KOSDAQ")}
+    if min(map(len, index.values())) < 400:
+        raise RuntimeError("지수 일봉을 받지 못했습니다")
+    last = index["KOSPI"][-1][0]
+    snap, _ = fetch_listing_any()
+    snap = snap[~snap.Name.str.contains(EXCLUDE_PATTERN)].sort_values("Amount", ascending=False)
+    snap = snap[snap.Amount >= 5e8]  # 하루만 거래가 준 종목까지 넉넉히 받고, 20일 중앙값 30억은 아래에서 거른다
+    paper = json.loads(PAPER.read_text(encoding="utf-8")) if PAPER.exists() else {"start": last, "signals": {}}
+    traded = {s["c"] for v in paper["signals"].values() for s in v}
+    codes = list(dict.fromkeys([*snap.Code, *traded]))
+    with ThreadPoolExecutor(12) as pool:
+        bars = dict(zip(codes, map(closed, pool.map(lambda c: fetch_bars(c, start, end), codes))))
+    empty = sum(not b for b in bars.values())
+    if empty > len(codes) * .1:
+        raise RuntimeError(f"일봉을 못 받은 종목이 너무 많습니다: {empty}/{len(codes)}")
+    info = snap.set_index("Code")[["Name", "Market"]].to_dict("index")
+    table = pd.DataFrame({c: f for c in snap.Code if (f := factors(bars[c], last))}).T.astype(float)
+    table["s"] = strength(table)
+    strong = table[table.s >= STRONG]
+    run = subprocess.run(["node", str(Path(__file__).parent / "guide" / "oju_support.mjs")], capture_output=True, text=True, encoding="utf-8", check=True,
+                         input=json.dumps({"index": index, "stocks": {c: bars[c] for c in strong.index}}))
+    found = json.loads(run.stdout)
+    light = found["light"]
+
+    def item(code, z):
+        row = table.loc[code]
+        return {"c": code, "n": info[code]["Name"], "m": info[code]["Market"], "p": row.price, "chg": row.chg, "ma": row.ma, "s": round(row.s, 3), **z,
+                "bars": [r[:5] for r in bars[code][-60:]]}
+
+    open_ = lambda c: light[info[c]["Market"]]["color"] != "red"
+    ranked = lambda d: sorted((item(c, z) for c, z in d.items()), key=lambda x: -x["s"])
+    picks = [x for x in ranked(found["hits"]) if open_(x["c"]) and x["stop"] < x["p"]]
+    paper["signals"][last] = [{k: x[k] for k in ("c", "n", "p", "stop", "s")} for x in picks]
+    result = simulate(paper["signals"], {c: bars[c] for c in traded | {x["c"] for x in picks}}, index["KOSPI"], paper["start"])
+    PAPER.write_text(json.dumps(paper, ensure_ascii=False, indent=1), encoding="utf-8")
+    out = {"date": f"{last[:4]}-{last[4:6]}-{last[6:]}", "light": light, "picks": picks, "wait": [x for x in ranked(found["wait"]) if open_(x["c"])],
+           "steps": [len(table), len(strong), len(found["hits"]) + len(found["wait"]), len(picks)], "paper": result,
+           "days": [r[0] for r in index["KOSPI"][-90:]], "prices": {c: {"n": info[c]["Name"], "p": r.price, "m": round(r.ma, 1)} for c, r in table.iterrows()}}
+    (OUT / "picks.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print("OJUTAM picks", out["date"], out["steps"], [x["n"] for x in picks], {m: v["color"] for m, v in light.items()}, f"빈 종목 {empty}")
+
+
+if __name__ == "__main__":
+    build()

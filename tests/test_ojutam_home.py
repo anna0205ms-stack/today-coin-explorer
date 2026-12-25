@@ -47,6 +47,24 @@ class HomeTests(unittest.TestCase):
         self.assertEqual(home.performance(signals, "us")["fair_days"], 2)
 
 
+class FilterTests(unittest.TestCase):
+    def test_paper_sells_next_open_after_closing_below_ma20(self):
+        import ojutam_picks as picks
+        days = [d.strftime("%Y%m%d") for d in pd.bdate_range("2026-10-01", periods=40)]
+        price = [100 + i for i in range(32)] + [90] * 8
+        rows = [[d, p, p + 1, p - 1, p, 1] for d, p in zip(days, price)]
+        r = picks.simulate({days[25]: [{"c": "A", "n": "가", "p": 125, "stop": 50, "s": 1}]}, {"A": rows}, rows, days[25])
+        self.assertEqual([(d["from"], d["to"], d["why"]) for d in r["done"]], [(days[26], days[33], "20일선 아래 마감")])
+        gap = picks.simulate({days[25]: [{"c": "A", "n": "가", "p": 125, "stop": 120, "s": 1}]}, {"A": rows}, rows, days[25])
+        self.assertEqual((gap["done"][0]["sell"], gap["done"][0]["why"]), (90, "손절가"))
+
+    def test_ma20_rule_waits_three_sessions(self):
+        h = '{rule:"ma20",buy:100,stop:90,target:null,boughtAt:"2026-12-21T01:00:00Z"}'
+        run = lambda expr: json.loads(subprocess.run(["node", "-e", f"const OH=require({json.dumps(str(HOLD_JS))});console.log(JSON.stringify({expr}))"], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+        three, four = '["20261221","20261222","20261223"]', '["20261221","20261222","20261223","20261224"]'
+        self.assertEqual(run(f'[OH.verdict({h},95,98,{three}),OH.verdict({h},95,98,{four}),OH.verdict({h},99,98,{four}),OH.verdict({h},89,98,{three})]'), ["ok", "ma", "ok", "stop"])
+
+
 class PatternGTests(unittest.TestCase):
     def test_weekly_ema50_first_touch_is_detectable(self):
         # 2년 상승 뒤 마지막 주에 주봉 EMA50까지 내려온다.

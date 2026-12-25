@@ -15,6 +15,8 @@ on:
       - "scanner/ojutam_krx_source.py"
       - "scanner/ojutam_session.py"
       - "scanner/ojutam_home.py"
+      - "scanner/ojutam_picks.py"
+      - "scanner/ojutam_filter_ui.py"
       - "scanner/ojutam_trade_logic.py"
       - "scanner/ojutam_trade_tracker_ui.py"
       - "scanner/ojutam_trade_tracker_chart.py"
@@ -61,6 +63,11 @@ jobs:
         env:
           TZ: Asia/Seoul
         run: python scanner/ojutam_krx_daily_v7.py
+      - name: Pick supported strong stocks and update the paper ledger
+        continue-on-error: true
+        env:
+          TZ: Asia/Seoul
+        run: python scanner/ojutam_picks.py
       - name: Scan NASDAQ daily A-F and render US OJUTAM
         id: us
         continue-on-error: true
@@ -145,7 +152,7 @@ jobs:
           set -e
           git config user.name "OJUTAM Scanner"
           git config user.email "ojutam-scanner@users.noreply.github.com"
-          git add outputs/ojutam/ history/ojutam_snapshots.json history/ojutam_us_snapshots.json history/ojutam_signals.json history/ojutam_us_signals.json
+          git add outputs/ojutam/ history/ojutam_paper.json history/ojutam_snapshots.json history/ojutam_us_snapshots.json history/ojutam_signals.json history/ojutam_us_signals.json
           if git diff --cached --quiet; then
             echo "No OJUTAM output changes"
           else

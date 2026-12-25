@@ -11,6 +11,8 @@ import re
 from datetime import date as Date
 from pathlib import Path
 
+import ojutam_filter_ui as filter_ui
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "outputs" / "ojutam"
 HORIZON = 10        # 성적을 재는 거래일 수
@@ -295,14 +297,17 @@ root.addEventListener('click',e=>{const star=e.target.closest('[data-home-star]'
 HOLD_JS = "<script>" + (Path(__file__).parent / "ojutam_home_hold.js").read_text(encoding="utf-8") + "</script>"
 
 
-def home_html(data: dict, frames: dict, signals: dict, market: str, names: dict) -> str:
+def home_html(data: dict, frames: dict, signals: dict, market: str, names: dict, picks: dict | None = None) -> str:
     us = market == "us"
     best = best_by_code(data["candidates"])
     change = changes(signals, data["market_date"])
     entries = [r for r in best.values() if r["trade_plan"]["status"] == ENTRY]
     prices = {c: {"n": r["name"], "p": r["trade_plan"].get("current")} for c, r in best.items()}
-    attrs = f'data-day="{esc(data["market_date"])}" data-prices="{esc(json.dumps(prices, ensure_ascii=False, separators=(",", ":")))}"'
-    return f'''{START}{CSS}<div class="oh" {attrs}><div class="oh-main">{market_block(data, frames, MARKETS[market]["indices"], market)}<section id="oh-hold" class="oh-hold" hidden></section>{five_block(best, data, change, us, names)}</div><aside class="oh-side">{change_block(change)}{score_block(performance(signals, market))}<div><a class="oh-cta" href="scan.html">전체 후보 {len(best)}종목 보기</a><a class="oh-tv" href="tv_watchlist.txt" download="ojutam_{market}_{data["market_date"]}.txt">진입 검토 {len(entries)}종목 트레이딩뷰 목록 받기</a></div><p class="oh-foot">차트 모양을 골라주는 탐색 도구예요. 매수·매도 추천이 아니며 투자 판단과 책임은 본인에게 있어요.</p></aside></div>{JS}{HOLD_JS}{END}'''
+    if picks:
+        prices.update(picks["prices"])
+    days = f' data-days="{",".join(picks["days"])}"' if picks else ""
+    attrs = f'data-day="{esc(data["market_date"])}" data-prices="{esc(json.dumps(prices, ensure_ascii=False, separators=(",", ":")))}"{days}'
+    return f'''{START}{CSS}<div class="oh" {attrs}><div class="oh-main">{market_block(data, frames, MARKETS[market]["indices"], market)}<section id="oh-hold" class="oh-hold" hidden></section>{filter_ui.picks_block(picks) if picks else ""}{five_block(best, data, change, us, names)}</div><aside class="oh-side">{filter_ui.paper_block(picks["paper"]) if picks else ""}{change_block(change)}{score_block(performance(signals, market))}<div><a class="oh-cta" href="scan.html">전체 후보 {len(best)}종목 보기</a><a class="oh-tv" href="tv_watchlist.txt" download="ojutam_{market}_{data["market_date"]}.txt">진입 검토 {len(entries)}종목 트레이딩뷰 목록 받기</a></div><p class="oh-foot">차트 모양을 골라주는 탐색 도구예요. 매수·매도 추천이 아니며 투자 판단과 책임은 본인에게 있어요.</p></aside></div>{JS}{HOLD_JS}{END}'''
 
 
 def place(text: str, block: str) -> str:
@@ -343,7 +348,15 @@ def build(market: str) -> None:
     names = {k: v[1] for k, v in INFO.items()}
     page = folder / "index.html"
     frames = load(folder / "index_timeframes.json", {})
-    page.write_text(place(page.read_text(encoding="utf-8"), home_html(data, frames, signals, market, names)), encoding="utf-8")
+    picks = load(folder / "picks.json", None) if market == "kr" else None
+    if picks and picks["date"] != data["market_date"]:  # 거름망이 오늘 것이 아니면 보여주지 않는다
+        print("OJUTAM picks skipped: 날짜가 다름", picks["date"], data["market_date"])
+        picks = None
+    text = place(page.read_text(encoding="utf-8"), home_html(data, frames, signals, market, names, picks))
+    if picks:
+        text = filter_ui.chart_first(text, picks)
+        (folder / "index_timeframes.json").write_text(json.dumps(filter_ui.box_levels(frames, picks), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    page.write_text(text, encoding="utf-8")
     (folder / "tv_watchlist.txt").write_text(tv_watchlist(best, market == "us"), encoding="utf-8")
     print("OJUTAM home", market, data["market_date"], performance(signals, market))
 
