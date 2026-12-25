@@ -7,8 +7,10 @@ import { supportOf, BLOCK } from './judge.mjs';
 const bars = b => b.map(x => ({ d: x[0], t: Date.UTC(+x[0].slice(0, 4), +x[0].slice(4, 6) - 1, +x[0].slice(6)), o: x[1], h: x[2], l: x[3], c: x[4], v: x[5] }));
 let s = ''; for await (const c of process.stdin) s += c;
 const { index, stocks } = JSON.parse(s), light = {}, hits = {}, wait = {};
+// 옛 큰 박스와 최근 박스가 같이 살아 있으면 좁은 쪽(최근)을 보여준다. 신호등 색은 두 박스를 모두 본 그대로다.
+const tight = xs => [...xs].sort((p, q) => (p.top - p.bottom) - (q.top - q.bottom))[0];
 for (const [k, v] of Object.entries(index)) {
-  const x = centerState(analyze(bars(v).slice(-400))), b = x.hot ?? x.boxes[0] ?? null;
+  const x = centerState(analyze(bars(v).slice(-400))), b = x.hot ?? tight(x.boxes) ?? null;
   light[k] = { code: x.code, color: BLOCK.includes(x.code) ? 'red' : x.code === 'NORMAL' ? 'green' : 'yellow', box: b && { bottom: b.bottom, top: b.top, pos: b.pos } };
 }
 for (const [k, v] of Object.entries(stocks)) {

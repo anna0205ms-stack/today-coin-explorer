@@ -121,7 +121,9 @@ def box_levels(frames: dict, d: dict) -> dict:
     for key, name in (("kospi", "KOSPI"), ("kosdaq", "KOSDAQ")):
         box = d["light"][name]["box"]
         if box and key in frames:
-            frames[key]["D"]["levels"] = {"high": box["top"], "center": (box["top"] + box["bottom"]) / 2, "low": box["bottom"]}
+            for t in ("240", "D", "W"):  # 주봉에서 다른 박스가 그려지지 않게 한다. 15분과 1시간은 단타용 좁은 박스를 그대로 둔다
+                if t in frames[key]:
+                    frames[key][t]["levels"] = {"high": box["top"], "center": (box["top"] + box["bottom"]) / 2, "low": box["bottom"]}
     return frames
 
 

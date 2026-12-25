@@ -336,6 +336,17 @@ class UsPageTests(unittest.TestCase):
         self.assertEqual(once.count("<div"), once.count("</div>"))
         self.assertEqual(ui.chart_first(once, got), once)
 
+    def test_chart_lines_follow_the_light_box_from_4h_to_weekly(self):
+        import ojutam_filter_ui as ui
+        old = {"high": 9, "center": 5, "low": 1}
+        frames = {"kospi": {t: {"rows": [], "levels": old} for t in ("15", "60", "240", "D", "W")}}
+        light = {"KOSPI": {"box": {"bottom": 1000, "top": 1200, "pos": .5}}, "KOSDAQ": {"box": None}}
+        got = ui.box_levels(frames, {"light": light})["kospi"]
+        for t in ("240", "D", "W"):
+            self.assertEqual(got[t]["levels"], {"high": 1200, "center": 1100, "low": 1000})
+        self.assertEqual(got["15"]["levels"], old)
+        self.assertEqual(got["60"]["levels"], old)
+
     def test_calculator_warns_when_a_market_is_red(self):
         import ojutam_filter_ui as ui
         light = {"KOSPI": {"color": "green"}, "KOSDAQ": {"color": "red"}}
