@@ -2,13 +2,15 @@
 
 주식 60은 최근 3·6·9·12개월 동안 코스피와 미국 S&P500(원화) 중 더 센 쪽에 한 표씩 줘서 나누고,
 그 묶음이 최근 60거래일 동안 연 15%보다 크게 흔들렸으면 그만큼 줄여 현금으로 둔다.
-성적(PAST)은 research/oju-test/div2.py, tax.py에서 계산한 값(2005~2026, 세금 전, 주식 배당 제외, 현금 이자 0)이다.
+성적(PAST)은 research/oju-test/div2.py, world.py에서 계산한 값(2005~2026, 세금 전, 주식 배당 제외, 현금은 3개월 금리에서 0.2%p 뺀 이자)이다.
 """
 from __future__ import annotations
 
 import html
+import json
 import statistics
 import time
+from pathlib import Path
 
 import requests
 
@@ -16,8 +18,8 @@ LOOKBACK = {3: 61, 6: 123, 9: 184, 12: 246}  # 개월: 거래일
 COST = 0.002  # 옮긴 금액에 대한 비용
 STOCK, GOLD, BOND = 0.6, 0.2, 0.2
 CALM, CALM_DAYS = 0.15, 60  # 주식 묶음이 1년에 이만큼 넘게 흔들리면 줄인다
-FUNDS = {"us": ("360750", "미국 S&P500"), "kospi": ("069500", "코스피200"), "gold": ("411060", "금"), "bond": ("305080", "미국 국채")}  # 모의 장부가 값을 가져오는 상장 상품
-PAST = {"이 나누기": (7.9, -19, 0), "미국 S&P500만": (7.9, -32, 11), "코스피만": (5.9, -55, 24)}  # 몇 배, 가장 크게 빠진 폭, 3년 들고 손해 볼 확률
+FUNDS = {"us": ("360750", "미국 S&P500"), "kospi": ("069500", "코스피200"), "gold": ("411060", "금"), "bond": ("305080", "미국 국채"), "cash": ("357870", "CD금리")}  # 모의 장부가 값을 가져오는 상장 상품
+PAST = {"이 나누기": (8.4, -18, 0), "미국 S&P500만": (7.9, -32, 11), "코스피만": (5.9, -55, 24)}  # 몇 배, 가장 크게 빠진 폭, 3년 들고 손해 볼 확률
 
 
 def get(url: str, **params) -> list:
@@ -120,7 +122,9 @@ def money(index: list, spx: dict, fx: dict, funds: dict, start: str) -> dict:
 
 CSS = """<style>.om{padding:18px;border:2px solid var(--sun);border-radius:18px;background:var(--card);margin-bottom:18px}.om h2{margin:0}.om p{margin:6px 0;font-size:14px;line-height:1.6;color:var(--mute)}.om b{color:var(--ink)}
 .om-list{display:grid;gap:7px;margin:14px 0}.om-list div{display:grid;grid-template-columns:96px 1fr 128px;gap:8px;align-items:center;font-size:14px;font-weight:700}.om-list i{display:block;height:16px;border-radius:6px;min-width:3px}.om-list span:last-child{text-align:right;white-space:nowrap}
-.om table{width:100%;border-collapse:collapse;font-size:13.5px;margin:10px 0}.om td,.om th{padding:6px 4px;border-top:1px solid var(--line);text-align:right}.om td:first-child,.om th:first-child{text-align:left}.om .om-warn{color:var(--ink)}</style>"""
+.om table{width:100%;border-collapse:collapse;font-size:13.5px;margin:10px 0}.om td,.om th{padding:6px 4px;border-top:1px solid var(--line);text-align:right}.om td:first-child,.om th:first-child{text-align:left}.om .om-warn{color:var(--ink)}
+.om-calc{margin:14px 0;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px}.om-calc summary{cursor:pointer;font-weight:800;min-height:32px;line-height:32px}.om-calc label{display:grid;grid-template-columns:96px minmax(0,1fr) 128px;gap:8px;align-items:center;margin-top:8px;font-size:14px;font-weight:700}.om-calc input{width:100%;box-sizing:border-box;min-height:42px;padding:0 10px;border:1.5px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);font:700 16px inherit;font-family:inherit}.om-calc output{text-align:right}@media(max-width:760px){.om-calc label{grid-template-columns:82px minmax(0,1fr) 104px;gap:6px;font-size:13px}.om-calc input{padding:0 8px;appearance:textfield;-moz-appearance:textfield}.om-calc input::-webkit-inner-spin-button{display:none}}</style>"""
+JS = "<script>" + (Path(__file__).parent / "ojutam_money.js").read_text(encoding="utf-8") + "</script>"
 LOOK = {"us": ("미국 S&P500", "#8fb8ff"), "kospi": ("코스피", "#4df5ae"), "gold": ("금", "#ffd23f"), "bond": ("미국 국채", "#d9a7ff"), "cash": ("현금", "#a9bdb4")}
 
 
@@ -129,7 +133,10 @@ def money_block(m: dict) -> str:
     bars = "".join(f'<div><span>{LOOK[k][0]}</span><i style="width:{p[k] / top * 100:.0f}%;background:{LOOK[k][1]}"></i><span>{p[k]}% · {p[k] * 10}만 원</span></div>' for k in LOOK if p[k])
     us = sum(v["win"] == "us" for v in m["votes"])
     calm = f"주식이 평소보다 크게 흔들려서(1년에 {m['swing']:.0f}% 폭) 주식을 줄이고 현금을 늘렸어요." if p["cash"] else "주식이 잔잔해서 줄이지 않았어요."
+    row = lambda k, name, out: f'<label><span>{name}</span><input type="number" min="0" inputmode="numeric" name="{k}" placeholder="만 원">{out}</label>'
+    rows = "".join(row(k, LOOK[k][0], f'<output data-k="{k}">-</output>') for k in LOOK) + row("add", "새로 넣을 돈", "<span></span>")
+    calc = f'<details class="om-calc" id="om-calc" data-parts="{html.escape(json.dumps(p))}" open><summary>내 돈 맞추기</summary><p>지금 가진 금액을 만 원 단위로 적으면 사고팔 금액이 나와요. 이 기기에만 저장돼요.</p>{rows}</details>'
     table = "".join(f"<tr><td>{html.escape(n)}</td><td>{x}배</td><td>{w}%</td><td>{r}%</td></tr>" for n, (x, w, r) in PAST.items())
     return f'''{CSS}<section class="om"><h2>이번 달 돈 나누기</h2><p>1,000만 원이라면 이렇게예요. 한 달에 한 번만 바꿔요. ({int(d[4:6])}/{int(d[6:])} 종가 기준)</p><div class="om-list">{bars}</div>
-<p><b>주식 자리:</b> 3·6·9·12개월 힘겨루기에서 미국 {us}표, 코스피 {4 - us}표. {calm}</p>
-<table><tr><th>2005~2026년</th><th>돈이 몇 배</th><th>가장 크게<br>빠졌을 때</th><th>3년 뒤 손해<br>였던 비율</th></tr>{table}</table><p class="om-warn">세금 전 과거 성적이고 앞으로를 보장하지 않아요. 코스피가 크게 오르는 해에는 덜 벌어요.</p></section>'''
+<p><b>주식 자리:</b> 3·6·9·12개월 힘겨루기에서 미국 {us}표, 코스피 {4 - us}표. {calm}</p>{calc}
+<table><tr><th>2005~2026년</th><th>돈이 몇 배</th><th>가장 크게<br>빠졌을 때</th><th>3년 뒤 손해<br>였던 비율</th></tr>{table}</table><p class="om-warn">세금 전 과거 성적이고 앞으로를 보장하지 않아요. 코스피가 크게 오르는 해에는 덜 벌어요.</p></section>{JS}'''

@@ -229,6 +229,7 @@ class MoneyVoteTests(unittest.TestCase):
         self.assertIn("17% · 170만 원", text)
         self.assertIn("미국 3표, 코스피 1표", text)
         self.assertIn("보장하지 않아요", text)
+        self.assertEqual(text.count("<output"), 5)
 
 
 UPBIT_ROW = {"종목명": "칼데라", "코드": "KRW-ERA", "점수": 5.5, "위치분류": "매수존·확인대기", "실전진입판정": "관망", "현재가": 63.3,
