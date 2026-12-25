@@ -181,6 +181,35 @@ class ReleaseFooterTests(unittest.TestCase):
         self.assertIn("오늘 볼 코인 10개", cfg["entries"][0][2])
 
 
+class MoneyVoteTests(unittest.TestCase):
+    def rows(self, k_step, u_step, n=330):
+        import datetime as dt
+        days = [d for i in range(n * 2) if (d := dt.date(2025, 1, 1) + dt.timedelta(i)).weekday() < 5][:n]
+        ds = [d.strftime("%Y%m%d") for d in days]
+        return [[d, 0, 0, 0, 100 * k_step ** i, 0] for i, d in enumerate(ds)], {d: 100 * u_step ** i for i, d in enumerate(ds)}, {d: 1000.0 for d in ds}, ds
+
+    def test_stronger_market_gets_all_votes_and_return_follows_it(self):
+        import ojutam_money as om
+        index, spx, fx, ds = self.rows(1.0, 1.001)
+        m = om.money(index, spx, fx, ds[-6])
+        self.assertEqual(m["us"], 4)
+        self.assertLess(m["date"][:6], ds[-1][:6])  # 끝나지 않은 달로는 정하지 않는다
+        self.assertAlmostEqual(m["ret"], (1.001 ** 5 - 1) * 100, places=6)
+        index, spx, fx, ds = self.rows(1.001, 1.0)
+        self.assertEqual(om.money(index, spx, fx, ds[-6])["us"], 0)
+
+    def test_us_close_of_the_same_day_is_not_used(self):
+        import ojutam_money as om
+        rows = om.align([["20260105", 0, 0, 0, 50.0, 0]], {"20260102": 10.0, "20260105": 99.0}, {"20260105": 2.0})
+        self.assertEqual(rows, [["20260105", 50.0, 20.0]])
+
+    def test_block_shows_split_and_warning(self):
+        import ojutam_money as om
+        text = om.money_block({"date": "20261130", "us": 3, "ret": 0, "votes": [{"m": m, "win": "us" if m < 12 else "kospi"} for m in (3, 6, 9, 12)]})
+        self.assertIn("미국 S&P500 75% · 코스피 25%", text)
+        self.assertIn("폭락을 피해 주는 규칙은 아니에요", text)
+
+
 UPBIT_ROW = {"종목명": "칼데라", "코드": "KRW-ERA", "점수": 5.5, "위치분류": "매수존·확인대기", "실전진입판정": "관망", "현재가": 63.3,
              "24시간등락률_pct": 5.32, "손절가": 57.4, "일차익절_35pct": 67.0, "1차익절손익비": 1.74, "진입구간하단": 59.2, "진입구간상단": 62.59,
              "흐름근거": "매수존 내부 — 지지 캔들 확인 전 선매수 금지", "진입금지사유": "완성 일봉 종가 대비 +5.3% 급등 — 추격 금지 / 양봉 전환 미확인", "데이터기준일": "2026-12-14"}

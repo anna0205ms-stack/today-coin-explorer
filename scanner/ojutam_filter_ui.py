@@ -63,10 +63,10 @@ def picks_block(d: dict) -> str:
     red = [k for k, v in (("코스피", d["light"]["KOSPI"]), ("코스닥", d["light"]["KOSDAQ"])) if v["color"] == "red"]
     note = f' {"·".join(red)}은 빨간불이라 뺐어요.' if red else ""
     wait = ", ".join(esc(x["n"]) for x in d["wait"][:12])
-    return f'''<section class="of-picks"><div class="oh-head"><div><h2>거름망 통과 {n}종목</h2><p>자기 지지선에 와서 반전까지 확인된 튼튼한 종목이에요.{note}</p></div></div><div class="of-steps"><span>거래 많은 종목 <b>{a}</b></span><span>튼튼한 종목 <b>{b}</b></span><span>지지선 도착 <b>{c}</b></span><span>신호등+반전 확인 <b>{n}</b></span></div><div class="of-grid">{cards}</div>{f'<p class="of-wait">아직 사지 않고 기다리는 종목(지지선 도착, 반전 전): {wait}</p>' if wait else ""}</section>'''
+    return f'''<section class="of-picks"><div class="oh-head"><div><h2>거름망 통과 {n}종목</h2><p>자기 지지선에 와서 반전까지 확인된 튼튼한 종목이에요.{note}</p><p><b>아직 연습용이에요.</b> 2020~26년에는 3배가 됐지만 2011~19년에는 반토막 났던 규칙이라, 진짜 돈 대신 모의 매매로 지켜봐요.</p></div></div><div class="of-steps"><span>거래 많은 종목 <b>{a}</b></span><span>튼튼한 종목 <b>{b}</b></span><span>지지선 도착 <b>{c}</b></span><span>신호등+반전 확인 <b>{n}</b></span></div><div class="of-grid">{cards}</div>{f'<p class="of-wait">아직 사지 않고 기다리는 종목(지지선 도착, 반전 전): {wait}</p>' if wait else ""}</section>'''
 
 
-def paper_block(p: dict) -> str:
+def paper_block(p: dict, money: dict | None = None) -> str:
     curve = [v for _, v in p["curve"]]
     svg = ""
     if len(curve) > 2:
@@ -75,7 +75,7 @@ def paper_block(p: dict) -> str:
     hold = "".join(f'<li>{esc(h["name"])} {pct((h["last"] / h["buy"] - 1) * 100)}{" · 다음 날 팔 차례" if h["exit"] else ""}</li>' for h in p["hold"])
     done = f'<p class="oh-note">끝난 매매 {p["trades"]}번 중 {p["wins"]}번 벌었어요.</p>' if p["trades"] else ""
     first = f'{p["days"]}거래일째' if p["days"] else "다음 거래일 아침부터 사기 시작해요"
-    return f'''<section class="oh-perf of-paper"><h2>모의 매매 성적</h2><p class="oh-note">가짜 돈 1,000만 원을 10칸으로 나눠 거름망 종목을 그대로 사고팔아요. {first}.</p><p class="of-big">{won(p["money"])}원</p><div>거름망 {pct(p["ret"])} · 코스피 {pct(p["kospi"])}</div>{svg}<ul>{hold}</ul>{done}<p class="oh-note">{md(p["start"])}부터 기록. 한 번 사거나 팔 때 0.15%를 비용으로 뺐어요.</p></section>'''
+    return f'''<section class="oh-perf of-paper"><h2>모의 매매 성적</h2><p class="oh-note">가짜 돈 1,000만 원을 10칸으로 나눠 거름망 종목을 그대로 사고팔아요. {first}.</p><p class="of-big">{won(p["money"])}원</p><div>거름망 {pct(p["ret"])} · 코스피 {pct(p["kospi"])}{" · 표결 " + pct(money["ret"]) if money else ""}</div>{svg}<ul>{hold}</ul>{done}<p class="oh-note">{md(p["start"])}부터 기록. 한 번 사거나 팔 때 0.15%를 비용으로 뺐어요.</p></section>'''
 
 
 def box_levels(frames: dict, d: dict) -> dict:

@@ -12,6 +12,7 @@ from datetime import date as Date
 from pathlib import Path
 
 import ojutam_filter_ui as filter_ui
+import ojutam_money
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "outputs" / "ojutam"
@@ -307,7 +308,7 @@ def home_html(data: dict, frames: dict, signals: dict, market: str, names: dict,
         prices.update(picks["prices"])
     days = f' data-days="{",".join(picks["days"])}"' if picks else ""
     attrs = f'data-day="{esc(data["market_date"])}" data-prices="{esc(json.dumps(prices, ensure_ascii=False, separators=(",", ":")))}"{days}'
-    return f'''{START}{CSS}<div class="oh" {attrs}><div class="oh-main">{market_block(data, frames, MARKETS[market]["indices"], market)}<section id="oh-hold" class="oh-hold" hidden></section>{filter_ui.picks_block(picks) if picks else ""}{five_block(best, data, change, us, names)}</div><aside class="oh-side">{filter_ui.paper_block(picks["paper"]) if picks else ""}{change_block(change)}{score_block(performance(signals, market))}<div><a class="oh-cta" href="scan.html">전체 후보 {len(best)}종목 보기</a><a class="oh-tv" href="tv_watchlist.txt" download="ojutam_{market}_{data["market_date"]}.txt">진입 검토 {len(entries)}종목 트레이딩뷰 목록 받기</a></div><p class="oh-foot">차트 모양을 골라주는 탐색 도구예요. 매수·매도 추천이 아니며 투자 판단과 책임은 본인에게 있어요.</p></aside></div>{JS}{HOLD_JS}{END}'''
+    return f'''{START}{CSS}<div class="oh" {attrs}><div class="oh-main">{market_block(data, frames, MARKETS[market]["indices"], market)}<section id="oh-hold" class="oh-hold" hidden></section>{ojutam_money.money_block(picks["money"]) if picks and picks.get("money") else ""}{filter_ui.picks_block(picks) if picks else ""}{five_block(best, data, change, us, names)}</div><aside class="oh-side">{filter_ui.paper_block(picks["paper"], picks.get("money")) if picks else ""}{change_block(change)}{score_block(performance(signals, market))}<div><a class="oh-cta" href="scan.html">전체 후보 {len(best)}종목 보기</a><a class="oh-tv" href="tv_watchlist.txt" download="ojutam_{market}_{data["market_date"]}.txt">진입 검토 {len(entries)}종목 트레이딩뷰 목록 받기</a></div><p class="oh-foot">차트 모양을 골라주는 탐색 도구예요. 매수·매도 추천이 아니며 투자 판단과 책임은 본인에게 있어요.</p></aside></div>{JS}{HOLD_JS}{END}'''
 
 
 def place(text: str, block: str) -> str:
