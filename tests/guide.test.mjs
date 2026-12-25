@@ -1,7 +1,7 @@
 // 실행: node --test tests/guide.test.mjs  (인터넷 없이 돈다)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { judge, record, settle, score, lightOf, gate, lineOf, supportOf, DAY, H4, SET } from '../scanner/guide/judge.mjs';
+import { judge, record, settle, score, lightOf, gate, lineOf, supportOf, lowsOf, lowOf, highOf, DAY, H4, SET } from '../scanner/guide/judge.mjs';
 import { picture } from '../scanner/guide/picture.mjs';
 import { replay, stockToken, look, centerTrades, account } from '../scanner/guide/guide.mjs';
 
@@ -96,3 +96,30 @@ test('그림: 이름표가 서로 겹치지 않고 숫자가 깨지지 않는다
   y.slice(1).forEach((q, i) => assert.ok(q - y[i] >= 14.8)); assert.ok(y.every(q => q > 5 && q < 270));
 });
 test('주식 토큰만 뺀다', () => { assert.ok(stockToken('NVDABUSDT') && stockToken('SOXSBUSDT')); assert.ok(!stockToken('BNBUSDT') && !stockToken('SHIBUSDT') && !stockToken('ARBUSDT') && !stockToken('ETHUSDT')); });
+
+// 저점을 세는 시험용 봉. 가격 길을 따라 하루에 하나씩 만든다.
+const path = (...pts) => { const out = []; for (let k = 1; k < pts.length; k++) { const [n, to] = pts[k], from = pts[k - 1][1]; for (let i = 1; i <= n; i++) { const c = from + (to - from) * i / n; out.push(c); } } return out.map((c, i) => ({ t: i * 86400000, o: c, h: c + 1, l: c - 1, c, v: 1 })); };
+const down = [[0, 130], [40, 100]], up = [15, 125], back = [15, 100];
+
+test('저점 세기: 크게 반등했다가 다시 오면 하나씩 늘고, 깨지면 지운다', () => {
+  assert.equal(lowOf(path(...down, up), 125).n, 2);
+  assert.equal(lowOf(path(...down, up), 125).now, false);
+  const two = lowOf(path(...down, up, back), 100), three = lowOf(path(...down, up, back, up, back), 100, { bottom: 99, top: 101 });
+  assert.deepEqual([two.n, two.now, two.stop], [2, true, false]);
+  assert.deepEqual([three.n, three.now, three.stop], [3, true, true]);
+  assert.ok(!lowsOf(path(...down, up, back, up, back, [5, 85])).some(z => z.p === 99));
+});
+
+test('저점 세기: 뒤에 온 봉이 앞날의 숫자를 바꾸지 않는다', () => {
+  const b = path(...down, up, back, up, back, [5, 85]);
+  assert.deepEqual(lowsOf(b.slice(0, 85)), lowsOf([...b].slice(0, 85)));
+  assert.equal(lowOf(b.slice(0, 70), 100).n, 2);
+});
+
+test('전고점: 살아 있는 박스는 위 끝, 아니면 지금보다 위의 최근 고점, 없으면 없음', () => {
+  const b = path(...down, up, back);
+  assert.equal(highOf(b, 100, { bottom: 99, top: 120 }), 120);
+  assert.equal(highOf(b, 100, { bottom: 99, top: 120, ended: true }), 126);
+  assert.equal(highOf(b, 100, { bottom: 99, top: 140, ref: true }), 126);
+  assert.equal(highOf(b, 200, null), null);
+});

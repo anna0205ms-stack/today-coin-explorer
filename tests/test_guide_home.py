@@ -104,3 +104,12 @@ def test_binance_scan_is_locked_by_center():
     assert b.center_lock(regime, None) is regime
     locked = b.center_lock(regime, ("BLOCK", "깨짐"))
     assert b.apply_gate({"type": "A", "pattern_action": "진입 검토"}, locked)["action"] == "시장 대기"
+
+
+def test_low_count_and_half_sell_price():
+    low = {"price": 90.0, "n": 3, "now": True, "near": True, "stop": True}
+    out = g.block(sample(coins=[coin("third", low=low, half=130.0), coin("skip", low=low, half=None, line=95.0)]), PAST, NOW)
+    assert "지금 3번째 저점" in out and "새로 사지 않아요" in out
+    assert "절반 이상 팔기" in out and "위에 전고점 없음" in out
+    assert "3번째 이상 저점, 안 사기 2" in out and "3번째 저점, 안 사기<" in out
+    assert "data-plan=\"now\"" not in out

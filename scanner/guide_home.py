@@ -18,7 +18,7 @@ MAX_AGE_H = 9  # 4시간마다 새로 만든다. 두 번 넘게 빠지면 믿지
 esc = lambda v: html.escape(str(v), quote=True)
 
 VERDICT = {  # 화면 이름, 색, 보여주는 순서
-    "buy": ("살 만한 자리", "g", 0), "held": ("비트 때문에 보류", "y", 1), "wait": ("매수존, 반전 기다림", "y", 2), "sell": ("20일선 깨짐, 팔 자리", "r", 3),
+    "buy": ("살 만한 자리", "g", 0), "held": ("비트 때문에 보류", "y", 1), "third": ("3번째 이상 저점, 안 사기", "r", 2), "skip": ("3번째 이상 저점, 안 사기", "r", 2), "wait": ("매수존, 반전 기다림", "y", 2), "sell": ("20일선 깨짐, 팔 자리", "r", 3),
     "hot": ("위쪽, 들고 가기", "y", 4), "mid": ("기다리는 자리", "n", 5), "break": ("박스 위로 나감", "y", 6), "risk": ("박스 깨짐, 안 사기", "r", 7), "none": ("박스 확인 전", "n", 8),
 }
 
@@ -64,6 +64,8 @@ def points(v: dict, cur: str) -> str:
         return ""
     rows = [("저점", box["bottom"], "g"), ("고점", box["top"], "r")] if box.get("ended") else [
         ("저점", box["bottom"], "g"), ("매수점", v["buy"], "g"), ("매도존", v["sell"], "r"), ("고점", box["top"], "r")]
+    if v.get("half") == box["top"]:  # 바로 위 칸에 전고점으로 이미 나온다
+        rows = [r for r in rows if r[0] != "고점"]
     if v.get("sup") and v["sup"]["kind"] != "박스 저점":
         rows.insert(0, ("지지선", v["sup"]["top"], "b"))
     if v.get("line") is not None:  # 20일 평균선. 지금 위에 있으면 이 아래로 마감할 때 판다
@@ -74,6 +76,21 @@ def points(v: dict, cur: str) -> str:
         rows.append(("틀린 가격", v["bad"], "p"))
     tail = {"매수점": " 아래", "매도존": " 위"}
     return '<dl class="gd-pt">' + "".join(f'<div class="{c}"><dt>{n}</dt><dd>{esc(price(p, cur))}{tail.get(n, "")}</dd></div>' for n, p, c in rows) + "</dl>"
+
+
+def notes(v: dict, cur: str) -> str:
+    """몇 번째 저점인지와 전고점에서 절반 팔 가격."""
+    out, low = "", v.get("low")
+    if low:
+        n, stop = low["n"], low["n"] >= 3
+        say = "깨지기 쉬운 자리예요. 새로 사지 않아요" if stop else "반전 캔들과 다음 봉까지 보고 사요" if n == 2 else "처음 생긴 저점이에요. 다시 오면 2번째예요"
+        head = f"지금 {n}번째 저점" if low["now"] and low.get("near", True) else f"{n}번째 저점에서 올라온 상태" if low["now"] else f"다음에 오면 {n}번째 저점"
+        out += f'<div class="{"r" if stop else "y" if n == 2 else "g"}"><b>{head}</b><span>{esc(price(low["price"], cur))}. {say}</span></div>'
+    if v.get("half") is not None:
+        out += f'<div class="h"><b>전고점 {esc(price(v["half"], cur))}</b><span>지금보다 {(v["half"] / v["price"] - 1) * 100:+.1f}%. 닿으면 절반 이상 팔기. 나머지는 20일선 아래로 마감할 때</span></div>'
+    elif v.get("line") is not None:
+        out += '<div class="h"><b>위에 전고점 없음</b><span>20일선 아래로 마감할 때 팔기</span></div>'
+    return f'<div class="gd-note">{out}</div>' if out else ""
 
 
 def gauge(v: dict) -> str:
@@ -87,9 +104,11 @@ def gauge(v: dict) -> str:
 def coin_card(c: dict, block: bool, past) -> str:
     v, cur = c["v"], c["cur"]
     name, tone, _ = VERDICT[v["verdict"]]
+    if v["verdict"] in ("third", "skip") and v.get("low"):
+        name = f'{v["low"]["n"]}번째 저점, 안 사기'
     box = v.get("box") or {}
     plan = ""
-    if v.get("bad") is not None and v.get("buy") is not None and v["buy"] > v["bad"]:
+    if v.get("bad") is not None and v.get("buy") is not None and v["buy"] > v["bad"] and not (v.get("low") or {}).get("stop"):
         live = v["verdict"] in ("buy", "held")
         entry = v["price"] if live else v["buy"]
         state = "now" if v["verdict"] == "buy" and not block else "held" if v["verdict"] == "held" else "later"
@@ -101,7 +120,7 @@ def coin_card(c: dict, block: bool, past) -> str:
         warn = f'<p class="gd-warn">지난 성적: 이 신호 {b["done"]}번 중 {b["good"]}번 벌었어요. 한 번에 평균 {pct(b["avg"])}</p>'
     kind = f' · {esc(box["kind"])}{"" if box.get("ref") else " 박스"}' if box else ""
     return (f'<article class="gd-card {tone}" data-v="{v["verdict"]}"><header><b>{esc(c["name"])}</b><small>{esc(c["key"])}{kind}</small>'
-            f'<span class="gd-chip {tone}">{name}</span></header>{c.get("svg", "")}<p>{esc(v["why"])}</p>{warn}{points(v, cur)}{plan}</article>')
+            f'<span class="gd-chip {tone}">{name}</span></header>{c.get("svg", "")}<p>{esc(v["why"])}</p>{warn}{notes(v, cur)}{points(v, cur)}{plan}</article>')
 
 
 def coin_list(guide: dict, ex: str, past, hidden: bool, first: int = 6) -> str:
@@ -109,9 +128,10 @@ def coin_list(guide: dict, ex: str, past, hidden: bool, first: int = 6) -> str:
     cards = [coin_card(c, guide["block"], past) for c in coins]
     count = {}
     for c in coins:
-        count[c["v"]["verdict"]] = count.get(c["v"]["verdict"], 0) + 1
-    head = "".join(f'<span class="gd-chip {VERDICT[k][1]}">{VERDICT[k][0]} {n}</span>' for k, n in count.items())
-    if "buy" not in count:
+        key = VERDICT[c["v"]["verdict"]][:2]
+        count[key] = count.get(key, 0) + 1
+    head = "".join(f'<span class="gd-chip {k[1]}">{k[0]} {n}</span>' for k, n in count.items())
+    if VERDICT["buy"][:2] not in count:
         head = '<span class="gd-chip g off">살 만한 자리 0</span>' + head
     more = f'<details class="gd-more"><summary>나머지 {len(cards) - first}개 그림 보기</summary><div class="gd-grid">{"".join(cards[first:])}</div></details>' if len(cards) > first else ""
     body = f'<div class="gd-grid">{"".join(cards[:first])}</div>{more}' if cards else "<p>시세를 받은 코인이 없어요.</p>"
@@ -128,7 +148,7 @@ def light_panel(guide: dict) -> str:
         side = f'<p class="gd-sub">비트코인 비중(도미넌스) {dom["value"]:.1f}%, 하루 {ch:+.2f}%p. {word}</p>'
     return (f'<section class="gd-light {li["color"]}"><div class="gd-say"><div class="gd-lamp" aria-hidden="true">{lamps}</div><div><small>비트코인 신호등</small>'
             f'<h2 id="gdTitle">{esc(li["title"])}</h2><p id="gdText">{esc(li["text"])}</p></div></div>'
-            f'<div class="gd-btc"><div class="gd-now"><span>비트코인</span><b>{esc(price(v["price"], "$"))}</b></div>{gauge(v)}{points(v, "$")}{side}'
+            f'<div class="gd-btc"><div class="gd-now"><span>비트코인</span><b>{esc(price(v["price"], "$"))}</b></div>{gauge(v)}{notes(v, "$")}{points(v, "$")}{side}'
             f'<p class="gd-sub">{when(guide["at"])} 마감 봉 기준, 4시간마다 새로 판정해요. 아래 BTC 시나리오는 더 큰 옛 박스를 봐서 위치가 다르게 나올 수 있어요.</p></div>{v.get("svg", "")}</section>')
 
 
@@ -152,7 +172,7 @@ def tally(name: str, s: dict, sell: bool = False) -> str:
 
 def score_panel(guide: dict, past) -> str:
     s = guide["score"]
-    rows = "".join(f'<li><span>{when(r["t"])} {esc(r["name"])}</span><b>{ {"buy": "살 만한 자리", "held": "보류", "sell": "팔 자리"}[r["kind"]]}</b>'
+    rows = "".join(f'<li><span>{when(r["t"])} {esc(r["name"])}</span><b>{ {"buy": "살 만한 자리", "held": "보류", "third": "3번째 저점", "sell": "팔 자리"}[r["kind"]]}</b>'
                    f'<em>{esc(r["done"]["how"]) + " " + pct(r["done"]["ret"]) if r.get("done") else "결과 기다림"}</em></li>' for r in s["recent"])
     live = (f'<div><h3>실제 기록</h3><p>{when(s["since"])}부터 신호가 나올 때마다 자동으로 적어요. 파는 규칙이 바뀌면 처음부터 다시 적어요.</p><dl class="gd-tally">{tally("살 만한 자리", s["buy"])}{tally("팔 자리", s["sell"], True)}</dl>'
             + (f'<details class="gd-more"><summary>최근 기록 보기</summary><ul class="gd-log">{rows}</ul></details>' if rows else "") + "</div>")
@@ -181,10 +201,10 @@ def score_panel(guide: dict, past) -> str:
             acc = (f'<p>신호대로 다섯 자리에 나눠 샀다면 ({day(a["from"])}부터)</p><dl class="gd-tally"><div><dt>이 규칙</dt><dd>1년에 {pct(a["year"])}</dd><small>가장 크게 줄었을 때 {pct(a["down"])}</small></div>'
                    f'<div><dt>비트코인 그냥 보유</dt><dd>1년에 {pct(a["btcYear"])}</dd><small>가장 크게 줄었을 때 {pct(a["btcDown"])}</small></div></dl>')
         old = (f'<div><h3>과거 봉으로 다시 계산한 성적</h3><p>{day(past["from"])}부터 {day(past["to"])}까지, 큰 알트 {len(past["coins"])}개(바이낸스). 실제로 거래한 기록이 아니에요.</p>'
-               f'<dl class="gd-tally">{tally("살 만한 자리", past["buy"])}{tally("비트 때문에 보류", past["held"])}{tally("팔 자리", past["sell"], True)}</dl>{acc}{mid}'
+               f'<dl class="gd-tally">{tally("살 만한 자리", past["buy"])}{tally("비트 때문에 보류", past["held"])}{tally("3번째 이상 저점이라 안 산 것", past["third"]) if past.get("third") else ""}{tally("팔 자리", past["sell"], True)}</dl>{acc}{mid}'
                f'<ul class="gd-learn">{"".join(f"<li>{esc(x)}</li>" for x in lines)}</ul></div>')
     return (f'<section class="gd-box" id="gd-score"><h2>신호 성적표</h2><div class="gd-two">{old}{live}</div>'
-            '<p class="gd-sub">살 만한 자리는 틀린 가격에 닿거나, 20일선 위로 올라갔다가 그 아래로 마감하면 판 것으로 계산하고 수수료 0.2%를 뺐어요. 팔 자리는 10일 뒤 가격이에요.</p></section>')
+            '<p class="gd-sub">살 만한 자리는 틀린 가격에 닿거나, 20일선 위로 올라갔다가 그 아래로 마감하면 모두 판 것으로 계산하고 수수료 0.2%를 뺐어요. 전고점에서 절반 파는 것은 이 성적에 들어 있지 않아요. 팔 자리는 10일 뒤 가격이에요.</p></section>')
 
 
 def block(guide=None, past=None, now: float | None = None) -> str:
@@ -195,6 +215,6 @@ def block(guide=None, past=None, now: float | None = None) -> str:
         return f'{css}<div class="gd"><section class="gd-light yellow"><div class="gd-say"><div><small>비트코인 신호등</small><h2>판단 보류</h2><p>시세를 새로 받지 못했어요. 다음 갱신까지 이 신호등을 쓰지 마세요.</p></div></div></section></div>'
     tabs = '<div class="oh-switch" role="group" aria-label="길라잡이 거래소 선택"><button type="button" data-gdx="up" aria-pressed="true">업비트</button><button type="button" data-gdx="bn" aria-pressed="false">바이낸스</button></div>'
     return (f'{css}<div class="gd" data-at="{guide["at"]}" data-max="{MAX_AGE_H}">{light_panel(guide)}'
-            f'<section class="gd-coins"><div class="gd-head"><div><h2>코인별 길라잡이</h2><p>초록 띠(박스 저점)나 파란 띠(예전 지지선)에서 사고, 빨간 띠에 닿아도 바로 팔지 않아요. 주황색 20일선 아래로 마감하면 팔아요. 살 때는 반전 캔들과 다음 봉까지 확인해요.</p></div>{tabs}</div>'
+            f'<section class="gd-coins"><div class="gd-head"><div><h2>코인별 길라잡이</h2><p>초록 띠(박스 저점)나 파란 띠(예전 지지선)에서 사고, 전고점에 닿으면 절반 이상 팔아요. 나머지는 주황색 20일선 아래로 마감하면 팔아요. 같은 저점에 세 번째 온 것은 깨지기 쉬워 사지 않아요.</p></div>{tabs}</div>'
             f'{coin_list(guide, "up", past, False)}{coin_list(guide, "bn", past, True)}</section>{calc_panel(guide)}{score_panel(guide, past)}'
             f'<p class="gd-sub">참고용이며 매매 추천은 아니에요.</p></div><script>{(HERE / "guide_home.js").read_text(encoding="utf-8")}</script>')

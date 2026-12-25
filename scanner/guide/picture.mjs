@@ -4,11 +4,12 @@ export function picture(name, day, v) {
   const W = 440, H = 270, R = 98, T = 10, B = 20, b = day.slice(-80), n = b.length; if (n < 5) return '';
   const bx = v.box, lines = [];
   if (bx) {
-    lines.push([bx.top, '고점', '#ff7468'], [bx.bottom, '저점', '#4df5ae']);
+    lines.push([bx.top, bx.ended || bx.top !== v.half ? '고점' : '절반 팔기', '#ff7468'], [bx.bottom, '저점', '#4df5ae']);
     if (!bx.ended) lines.push([v.sell, '매도존', '#ff9d94'], [v.buy, '매수점', '#8dfbcb']);
     if (v.bad != null) lines.push([v.bad, '틀린 가격', '#c7a6ff']);
   }
   const sp = v.sup && v.sup.kind !== '박스 저점' && v.sup.top >= v.price * 0.8 ? v.sup : null; if (sp) lines.push([sp.top, '지지선', '#66cbff']);
+  if (v.half != null && v.half !== bx?.top && v.half <= v.price * 1.4) lines.push([v.half, '절반 팔기', '#ff7468']);
   if (v.line != null) lines.push([v.line, '20일선', '#ff9f43']);
   lines.push([v.price, '지금', '#ffd23f']);
   let lo = Math.min(...b.map(x => x.l), ...lines.map(x => x[0])), hi = Math.max(...b.map(x => x.h), ...lines.map(x => x[0]));
@@ -28,7 +29,7 @@ export function picture(name, day, v) {
   const lab = lines.map(([p, t, c]) => ({ p, t, c, y: y(p) })).sort((a, c) => a.y - c.y);
   for (let i = 0; i < lab.length; i++) lab[i].at = Math.max(lab[i].y, i ? lab[i - 1].at + 15 : T + 5);
   let max = H - 8; for (let i = lab.length - 1; i >= 0; i--) { lab[i].at = Math.min(lab[i].at, max); max = lab[i].at - 15; }
-  const draw = lab.map(l => `<path d="${l.t === '20일선' ? `M${W - R} ${l.y}` : `M0 ${l.y}H${W - R}`}L${W - R + 6} ${l.at.toFixed(1)}" fill="none" stroke="${l.c}" stroke-width="${l.t === '지금' ? 1.6 : 1.1}"${/고점|저점/.test(l.t) && !bx?.ended && !bx?.ref ? '' : ' stroke-dasharray="4 3"'}/><text x="${W - R + 8}" y="${(l.at + 4).toFixed(1)}" fill="${l.c}">${l.t} ${show(l.p)}</text>`).join('');
+  const draw = lab.map(l => `<path d="${l.t === '20일선' ? `M${W - R} ${l.y}` : `M0 ${l.y}H${W - R}`}L${W - R + 6} ${l.at.toFixed(1)}" fill="none" stroke="${l.c}" stroke-width="${l.t === '지금' ? 1.6 : 1.1}"${/고점|저점|절반/.test(l.t) && !bx?.ended && !bx?.ref ? '' : ' stroke-dasharray="4 3"'}/><text x="${W - R + 8}" y="${(l.at + 4).toFixed(1)}" fill="${l.c}">${l.t} ${show(l.p)}</text>`).join('');
   let dot = '';
   if (v.signal) { const i = b.findLastIndex(k => k.t <= v.signal.t); if (i >= 0) dot = `<path d="M${x(i)} ${y(b[i].l) + 5}l6 10h-12z" fill="#ffd23f"/>`; }
   const d = t => { const q = new Date(t); return `${q.getUTCMonth() + 1}/${q.getUTCDate()}`; };

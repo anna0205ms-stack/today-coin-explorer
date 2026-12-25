@@ -3,8 +3,8 @@ import { analyze, atr, reversalUp, swings, zones, RULES } from './engine.mjs';
 import { centerState } from './center.mjs';
 
 export const DAY = 864e5, H4 = 144e5;
-export const SET = { days: 400, long: 1000, freshDay: 2, wait: 5, chase: 0.5, stopPad: 0.5, sellLine: 20, trendLine: 50, afterDays: 10, fee: 0.002 };
-export const RULE = 2; // 파는 규칙이 바뀌면 올린다. 성적표는 규칙마다 새로 시작한다.
+export const SET = { days: 400, long: 1000, freshDay: 2, wait: 5, chase: 0.5, stopPad: 0.5, sellLine: 20, third: 3, lowNear: 0.5, lowBack: 3, lowLife: 250, trendLine: 50, afterDays: 10, fee: 0.002 };
+export const RULE = 3; // 사고파는 규칙이 바뀌면 올린다. 성적표는 규칙마다 새로 시작한다.
 export const BLOCK = ['CLEAR', 'TRIM', 'RISK', 'DOWN'];
 
 // 마지막 봉까지 n일 평균값. back 은 며칠 전 기준인지.
@@ -16,8 +16,8 @@ export function gate(state, btcDay) { const m = lineOf(btcDay, SET.trendLine); r
 export function lightOf(state, turned = false, code = state.code) {
   const low = state.code === 'NORMAL' && state.boxes.some(b => b.pos <= RULES.buy);
   return {
-    CLEAR: { color: 'red', title: '새로 사지 않기 (맨 위)', text: '비트코인이 박스 맨 위예요. 새로 사지 않아요. 가진 코인은 20일선 위면 들고 가고, 아래로 마감하면 팔아요.' },
-    TRIM: { color: 'red', title: '새로 사지 않기 (위쪽)', text: '비트코인이 매도존에 왔어요. 새로 사지 않아요. 가진 코인은 20일선 위면 들고 가고, 아래로 마감하면 팔아요.' },
+    CLEAR: { color: 'red', title: '새로 사지 않기 (맨 위)', text: '비트코인이 박스 맨 위예요. 새로 사지 않아요. 가진 코인은 전고점에 닿으면 절반 이상 팔고, 나머지는 20일선 아래로 마감하면 팔아요.' },
+    TRIM: { color: 'red', title: '새로 사지 않기 (위쪽)', text: '비트코인이 매도존에 왔어요. 새로 사지 않아요. 가진 코인은 전고점에 닿으면 절반 이상 팔고, 나머지는 20일선 아래로 마감하면 팔아요.' },
     RISK: { color: 'red', title: '새로 사지 않기', text: '비트코인 박스가 아래로 깨졌어요. 알트의 반등도 믿지 않고, 가진 코인은 20일선 아래로 마감하면 팔아요.' },
     DOWN: low ? { color: 'red', title: '살 코인만 고르는 때', text: '비트코인이 매수존에 왔지만 아직 50일선 아래예요. 고르기만 하고, 비트코인이 50일선 위로 마감하면 사기 시작해요.' }
       : { color: 'red', title: '새로 사지 않기', text: '비트코인이 50일선 아래예요. 지난 기록에서 이때 산 알트는 성적이 나빴어요. 50일선 위로 마감할 때까지 기다려요.' },
@@ -58,10 +58,43 @@ export function supportOf(b, price, memo = new Map()) {
   return { atr: a[n], live, wait, now: now && { kind: now.kind, bottom: now.bottom, top: now.top } };
 }
 
+// 같은 저점에 몇 번째 왔는지 센다. 처음 생긴 저점이 1번째이고, 하루 평균 움직임의 3배 넘게 반등했다가 다시 오면 하나 늘어난다.
+// 저점보다 0.5배 넘게 아래로 마감하면 깨진 것으로 보고 지운다. 며칠 붙어 있는 것은 한 번이다.
+export function lowsOf(b) {
+  const a = atr(b, 20); let act = [];
+  for (let i = 30; i < b.length; i++) {
+    const x = b[i];
+    act = act.filter(z => {
+      if (x.c < z.p - SET.lowNear * z.a) return false;
+      if (z.now) { if (x.h >= z.p + SET.lowBack * z.a && i > z.i) z.now = false; }
+      else if (x.l <= z.p + SET.lowNear * z.a) { if (i - z.from > SET.lowLife) return false; z.n++; z.now = true; z.i = i; }
+      return true;
+    });
+    const q = i - 5; if (q < 25 || act.some(z => Math.abs(b[q].l - z.p) < z.a)) continue;
+    if (b.slice(q - 5, i + 1).every(k => k.l >= b[q].l)) act.push({ p: b[q].l, a: a[q], n: 1, from: q, i: q, t: b[q].t, now: Math.max(...b.slice(q, i + 1).map(k => k.h)) < b[q].l + SET.lowBack * a[q] });
+  }
+  return act.filter(z => z.now || b.length - 1 - z.from <= SET.lowLife);
+}
+
+// 카드에 쓸 저점 하나. 사는 자리(area)에 걸친 저점이 먼저, 없으면 지금 가격 바로 아래 저점. n 은 지금(또는 다음에 왔을 때) 몇 번째인지.
+export function lowOf(day, price, area) {
+  const live = lowsOf(day).filter(z => price >= z.p - SET.lowNear * z.a).map(z => { const come = !z.now && price <= z.p + SET.lowNear * z.a; return { ...z, now: z.now || come, n: z.now ? z.n : z.n + 1 }; });
+  const at = area ? live.filter(z => z.p >= area.bottom - z.a && z.p <= area.top + z.a) : [], best = a => [...a].sort((x, y) => y.now - x.now || y.p - x.p)[0], z = best(at) ?? best(live);
+  return z ? { price: z.p, n: z.n, now: z.now, near: price <= z.p + z.a, stop: at.includes(z) && z.n >= SET.third } : null;
+}
+
+// 절반 이상 팔 전고점. 살아 있는 박스면 그 위 끝, 아니면 지금 가격보다 위에 있는 가장 최근의 큰 고점. 없으면 null.
+export function highOf(day, price, box) {
+  if (box && !box.ended && !box.ref && box.top > price) return box.top;
+  return swings(day, atr(day), 3).filter(x => x.type === 'high' && x.price > price).at(-1)?.price ?? (box?.top > price ? box.top : null);
+}
+
 // 자리 판정 위에 파는 규칙을 얹는다. 위쪽에 닿았다고 팔지 않고, 20일 평균선 아래로 마감했을 때 판다.
 export function judge(day, h4, btcCode, sup = null) {
   const v = place(day, h4, btcCode, sup), n = SET.sellLine, m = lineOf(day, n); if (v.verdict === 'none' && !v.box || m == null) return v;
-  const out = { ...v, line: m }; if (v.verdict === 'buy' || v.verdict === 'held') return out;
+  const area = v.sup ?? (v.box && !v.box.ended ? { bottom: v.box.bottom, top: v.buy } : null), low = lowOf(day, v.price, area), out = { ...v, line: m, low, half: highOf(day, v.price, v.box) };
+  if (low?.now && low.stop && (v.verdict === 'buy' || v.verdict === 'wait')) return { ...out, verdict: v.verdict === 'buy' ? 'third' : 'skip', why: `같은 저점에 ${low.n}번째 왔어요. ${SET.third}번째부터는 깨지기 쉬워서 ${v.verdict === 'buy' ? '반전 캔들이 나왔어도 ' : ''}새로 사지 않아요` };
+  if (v.verdict === 'buy' || v.verdict === 'held') return out;
   const c = day.at(-1).c, m1 = lineOf(day, n, 1), m2 = lineOf(day, n, 2);
   const broke = c < m && v.price < m && m2 != null && (day.at(-2).c >= m1 || day.at(-3).c >= m2);
   return broke ? { ...out, verdict: 'sell', why: '20일선 아래로 마감했어요. 가진 것은 파는 자리예요' } : out;
@@ -95,7 +128,7 @@ function place(day, h4, btcCode, sup) {
   }
   const span = box.top - box.bottom, buy = box.bottom + span * RULES.buy, bad = box.bottom - SET.stopPad * r.atr;
   const out = { ...base, box: { kind: box.kind, bottom: box.bottom, top: box.top }, pos: box.pos, buy, sell: box.sell, bad };
-  if (s.hot) return { ...out, verdict: 'hot', deep: box.pos >= RULES.deepSell, why: `${box.pos >= RULES.deepSell ? '박스 맨 위예요' : '매도존에 왔어요'}. 새로 사지 않고, 가진 것은 20일선 아래로 마감할 때까지 들고 가요` };
+  if (s.hot) return { ...out, verdict: 'hot', deep: box.pos >= RULES.deepSell, why: `${box.pos >= RULES.deepSell ? '박스 맨 위예요' : '매도존에 왔어요'}. 새로 사지 않아요. 전고점에 닿으면 절반 이상 팔고, 나머지는 20일선 아래로 마감할 때 팔아요` };
   const mine = own(out); if (mine) return mine;
   if (box.pos <= RULES.buy) return { ...out, verdict: 'wait', why: '매수존에 내려왔어요. 반전 캔들이 나올 때까지 기다려요' };
   return { ...out, verdict: 'mid', why: '박스 중간이에요. 매수존까지 내려오기를 기다려요' };
@@ -103,7 +136,7 @@ function place(day, h4, btcCode, sup) {
 
 // 성적표 기록 하나를 만든다. 같은 코인의 같은 신호는 앞 기록이 끝나야 다시 적는다.
 export function record(rows, key, x, before, t) {
-  const kind = { buy: 'buy', held: 'held', sell: 'sell' }[x.verdict];
+  const kind = { buy: 'buy', held: 'held', third: 'third', sell: 'sell' }[x.verdict];
   if (!kind || before === x.verdict || rows.some(r => r.key === key && r.kind === kind && (!r.done || r.done.t > t))) return null;
   const row = { key, kind, t, px: x.price, trend: x.trend, ...(kind === 'sell' ? {} : { stop: x.bad }), done: null };
   rows.push(row); return row;
@@ -136,5 +169,5 @@ export function score(rows) {
     const a = by(k), d = a.filter(r => r.done), v = d.map(r => r.done.ret), good = v.filter(x => k === 'sell' ? x < 0 : x > 0).length;
     return { total: a.length, done: d.length, good, avg: avg(v), best: v.length ? Math.max(...v) : null, worst: v.length ? Math.min(...v) : null };
   };
-  return { buy: one('buy'), held: one('held'), sell: one('sell') };
+  return { buy: one('buy'), held: one('held'), third: one('third'), sell: one('sell') };
 }
