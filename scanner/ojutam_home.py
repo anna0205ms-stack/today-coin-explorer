@@ -182,6 +182,16 @@ def star_snapshot(row: dict, data: dict) -> str:
                            "marketDate": data["market_date"], "generatedAt": data["generated_at"], "plan": plan}, ensure_ascii=False))
 
 
+# 모양별 과거 성적: (10거래일 뒤 평균 %, 오른 비율 %, 사례 수). 앱과 같은 판정을 과거에 돌려 다음 날 시가에 사고 10거래일째 종가에 판 값.
+# scan_v6.js의 TYPE_PAST와 같아야 한다(tests/test_ojutam_home.py가 확인).
+TYPE_PAST = {
+    "kr": {"from": "2019~26년, 거래대금 상위 300종목", "base": -0.2, "note": "같은 날 아무 종목이나 산 것보다 뚜렷하게 나은 모양은 없었어요.",
+           "types": {"A": (-0.2, 43, 27761), "B": (-0.2, 45, 6076), "C": (0.0, 45, 3082), "D": (-0.1, 44, 2794), "E": (0.9, 50, 5028), "F": (0.4, 44, 9862), "G": (-4.1, 37, 265)}},
+    "us": {"from": "2019~26년, S&amp;P500 큰 종목 300개", "base": 0.7, "note": "E가 높아 보여도 장 전체가 튀어 오른 때라, 같은 날 아무 종목이나 산 것과 비슷했어요.",
+           "types": {"A": (1.1, 54, 6091), "B": (0.9, 56, 2409), "C": (0.3, 54, 8445), "D": (0.3, 51, 1237), "E": (2.7, 64, 1761), "F": (0.4, 52, 4855), "G": (2.2, 67, 141)}},
+}
+
+
 def card(row: dict, data: dict, prev: dict | None, us: bool, names: dict) -> str:
     plan, code = row["trade_plan"], row["code"]
     status = plan["status"]
@@ -195,7 +205,7 @@ def card(row: dict, data: dict, prev: dict | None, us: bool, names: dict) -> str
         diff, fresh = f"직전과 같음 · {status}", False
     bars = row["charts"]["day"]
     change = (float(bars[-1][4]) / float(bars[-2][4]) - 1) * 100
-    trial = row.get("trial_score")
+    past = TYPE_PAST["us" if us else "kr"]["types"].get(row["type"])
     rr = plan.get("rr1")
     symbol = f"{'NASDAQ' if us else 'KRX'}%3A{esc(code)}"
     unit = "" if us else "원"
@@ -207,25 +217,22 @@ def card(row: dict, data: dict, prev: dict | None, us: bool, names: dict) -> str
     num = lambda v: "" if not v else (f"{v:.2f}" if us else str(round(v)))
     buy = (f'data-buy="{esc(code)}" data-name="{esc(row["name"])}" data-px="{num(plan.get("current"))}" '
            f'data-stop="{num(plan.get("stop"))}" data-target="{num(plan.get("target1"))}"')
+    was = f'<div class="exp"><small>{row["type"]}형 과거, 10일 뒤 평균</small><b>{signed(past[0])}</b><small>100번 중 {past[1]}번 올랐어요</small></div>' if past else ""
     return f'''<details class="oh-card" data-st="{esc(status)}">{summary}<div class="oh-body"><p class="oh-diff1 {'fresh' if fresh else ''}">{esc(diff)}</p>
 {spark(row)}<p>{esc(row["reason"])}</p>
 <dl><div><dt>손절</dt><dd class="dn">{money(plan.get("stop"), us)}</dd></div><div><dt>1차 목표</dt><dd class="up">{money(plan.get("target1"), us)}</dd></div><div><dt>손익비</dt><dd>{"-" if rr is None else f"{rr:.2f}R"}</dd></div></dl>
-<div class="oh-sc"><div><small>기존 점수</small><b>{row["score"]}</b></div><div class="exp"><small>실험 점수</small><b>{"보류" if trial is None else trial}</b></div></div>
+<div class="oh-sc"><div><small>모양 점수</small><b>{row["score"]}</b></div>{was}</div>
 <div class="oh-act"><button type="button" data-home-star="{esc(code)}" data-snap="{star_snapshot(row, data)}" aria-pressed="false">☆ 추적하기</button><button type="button" class="buy" {buy}>샀어요</button><a href="https://www.tradingview.com/chart/?symbol={symbol}" target="_blank" rel="noopener">트레이딩뷰</a></div></div></details>'''
 
 
 def five_block(best: dict, data: dict, change: dict | None, us: bool, names: dict, perf: dict | None = None) -> str:
     prev = change["prev"] if change else None
-    def ranked(key):
-        rows = [r for r in best.values() if r.get(key) is not None]
-        return sorted(rows, key=lambda r: (-r[key], -r["score"], r["code"]))[:SHOW_N]
-    cards = lambda key: "".join(card(r, data, prev, us, names) for r in ranked(key)) or '<p class="oh-empty">오늘은 조건에 맞는 종목이 없어요.</p>'
+    rows = sorted(best.values(), key=lambda r: (-r["score"], r["code"]))
+    cards = "".join(card(r, data, prev, us, names) for r in rows[:SHOW_N]) or '<p class="oh-empty">오늘은 조건에 맞는 종목이 없어요.</p>'
     lost = f'<p><b class="dn">지금까지는 따라 샀으면 손해였어요.</b> {perf["days"]}일치 기록에서 {HORIZON}거래일 뒤 평균 {signed(perf["old"])}. 구경용으로만 보세요.</p>' if perf and perf["days"] and perf["old"] < 0 else ""
-    def tie(key):
-        rows = sorted((r for r in best.values() if r.get(key) is not None), key=lambda r: (-r[key], -r["score"], r["code"]))
-        extra = sum(1 for r in rows[SHOW_N:] if rows[SHOW_N - 1][key] == r[key]) if len(rows) > SHOW_N else 0
-        return f'<p class="oh-more">{SHOW_N}위와 같은 점수인 종목이 {extra}개 더 있어요. <a href="scan.html">전체 후보에서 보기</a></p>' if extra else ""
-    return f'''<section class="oh-five"><div class="oh-head"><div><h2>오늘 볼 {SHOW_N}개</h2><p>점수가 높은 순서예요. 줄을 누르면 차트와 계획이 펼쳐져요. 매수 신호가 아니에요.</p>{lost}</div><div class="oh-switch" role="group" aria-label="점수 기준"><button type="button" data-home-list="old" aria-pressed="true">기존 점수</button><button type="button" data-home-list="new" aria-pressed="false">실험 점수</button></div></div><div class="oh-grid" data-list="old">{cards("score")}</div><div class="oh-grid" data-list="new" hidden>{cards("trial_score")}</div><div data-list="old">{tie("score")}</div><div data-list="new" hidden>{tie("trial_score")}</div></section>'''
+    extra = sum(1 for r in rows[SHOW_N:] if rows[SHOW_N - 1]["score"] == r["score"])
+    tie = f'<p class="oh-more">{SHOW_N}위와 같은 점수인 종목이 {extra}개 더 있어요. <a href="scan.html">전체 후보에서 보기</a></p>' if extra else ""
+    return f'''<section class="oh-five"><div class="oh-head"><div><h2>오늘 볼 {SHOW_N}개 <span class="oh-tag">구경용</span></h2><p>차트 모양이 또렷한 순서예요. 줄을 누르면 차트와 계획이 펼쳐져요. 매수 신호가 아니에요.</p>{lost}</div></div><div class="oh-grid">{cards}</div>{tie}</section>'''
 
 
 def change_block(change: dict | None) -> str:
@@ -249,16 +256,14 @@ def bars_html(items) -> str:
     return "".join(out)
 
 
-def score_block(perf: dict) -> str:
-    if not perf["days"]:
-        return f'<section class="oh-perf"><h2>이 스캐너, 얼마나 맞았나</h2><p class="oh-note">{HORIZON}거래일이 지난 기록이 생기면 여기에 성적이 나와요.</p></section>'
-    first = f'<p class="oh-note">{perf["days"]}일치 기록의 {HORIZON}거래일 뒤 평균 수익률</p>' + bars_html((("전체 후보", perf["all"]), (f"기존 상위 {TOP_N}", perf["old"])))
-    second = ""
-    if perf["fair_days"]:
-        ahead = perf["fair_new"] > perf["fair_old"]
-        verdict = "실험 점수가 앞서지만 기간이 짧아 더 지켜봐야 해요." if ahead else "실험 점수가 기존보다 낮아요. 참고만 하세요."
-        second = f'<h3>실험 점수 비교</h3><p class="oh-note">점수를 만들 때 쓰지 않은 {perf["fair_days"]}일 · {verdict}</p>' + bars_html((("전체 후보", perf["fair_all"]), (f"기존 상위 {TOP_N}", perf["fair_old"]), (f"실험 상위 {TOP_N}", perf["fair_new"])))
-    return f'<section class="oh-perf"><h2>이 스캐너, 얼마나 맞았나</h2>{first}{second}<p class="oh-note">수수료·세금 제외. 과거 성적이 앞으로의 수익을 보장하지 않아요.</p></section>'
+def score_block(perf: dict, market: str = "kr", names: dict | None = None) -> str:
+    if perf["days"]:
+        now = f'<p class="oh-note">{perf["days"]}일치 기록의 {HORIZON}거래일 뒤 평균 수익률</p>' + bars_html((("전체 후보", perf["all"]), (f"점수 상위 {TOP_N}", perf["old"])))
+    else:
+        now = f'<p class="oh-note">{HORIZON}거래일이 지난 기록이 생기면 여기에 성적이 나와요.</p>'
+    past = TYPE_PAST[market]
+    rows = "".join(f'<tr><td><b>{k}</b> {esc((names or {}).get(k, ""))}</td><td class="{"up" if r > 0 else "dn" if r < 0 else ""}">{signed(r)}</td><td>{w}%</td></tr>' for k, (r, w, _) in past["types"].items())
+    return f'''<section class="oh-perf"><h2>이 스캐너, 얼마나 맞았나</h2>{now}<h3>모양마다 과거 성적</h3><p class="oh-note">{past["from"]}</p><table class="oh-types"><tr><th>다음 날 사서 10일 뒤</th><th>평균</th><th>오른 비율</th></tr>{rows}<tr class="all"><td>아무거나 샀을 때</td><td>{signed(past["base"])}</td><td></td></tr></table><p class="oh-note">{past["note"]} 그래서 A~G는 사라는 뜻이 아니라 모양 이름표예요. G는 사례가 적어요.</p><p class="oh-note">수수료·세금 제외. 과거 성적이 앞으로의 수익을 보장하지 않아요.</p></section>'''
 
 
 CSS = """<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><style id="ojutam-home-style">
@@ -281,6 +286,8 @@ body{background:radial-gradient(circle at 8% -8%,#15694d 0,transparent 36%),radi
 .oh-act{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.oh-act button,.oh-act a{min-height:46px;display:flex;align-items:center;justify-content:center;border:2px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}.oh-act .buy{border-color:var(--sun);color:var(--sun)}.oh-act button[aria-pressed=true]{border-color:var(--sun);background:#3a3410;color:var(--sun)}
 .oh-diff{display:grid;grid-template-columns:1fr 1fr;gap:8px}.oh-diff div{padding:12px;border:2px solid var(--line);border-radius:16px;background:var(--card)}.oh-diff b{display:block;font-size:26px;line-height:1.1}.oh-diff span{font-size:13px;color:var(--mute)}.oh-perf{padding:18px;border:2px solid var(--line);border-radius:20px;background:var(--card)}.oh-perf h3{margin:18px 0 0;font-size:15px}.oh-perf h3 small{color:#ffe08a;font-size:13px}.oh-perf>p:last-child{margin:14px 0 0!important}.oh-bar{display:grid;grid-template-columns:108px 1fr 56px;gap:8px;align-items:center;margin-top:9px;font-size:13px}.oh-bar i{position:relative;height:14px;border-radius:5px;background:#0a2c22}.oh-bar em{position:absolute;top:0;bottom:0;border-radius:5px}.oh-bar em.up{background:var(--mint)}.oh-bar em.dn{background:var(--coral)}.oh-bar b{text-align:right}
 .oh-cta{min-height:52px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:var(--sun);color:#2a2200!important;font-size:16px;font-weight:900;box-shadow:0 5px 0 #a98a00}.oh-tv{display:flex;min-height:46px;align-items:center;justify-content:center;margin-top:12px;border:2px solid var(--line);border-radius:14px;font-size:14px;font-weight:700}.oh-foot{color:var(--mute);font-size:13px;line-height:1.5}.oh-empty{color:var(--mute)}.oh button:focus-visible,.oh a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.oh-tag{display:inline-block;vertical-align:3px;margin-left:4px;padding:2px 10px;border-radius:999px;border:1.5px solid var(--line);color:var(--mute);font-size:12px;font-weight:800;white-space:nowrap}.oh-tag.buy{border-color:var(--sun);background:var(--sun);color:#2a2200}
+.oh-types{width:100%;border-collapse:collapse;margin:10px 0;font-size:13px}.oh-types td,.oh-types th{padding:6px 2px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}.oh-types td:first-child,.oh-types th:first-child{text-align:left;white-space:normal}.oh-types .all td{color:var(--mute);font-weight:700}
 .oh-more{margin-top:10px!important;color:var(--mute);font-size:13px}.oh-more a{color:var(--sun);font-weight:700;text-decoration:underline}
 .oh-hold[hidden]{display:none}.oh-hold{display:grid;gap:10px;padding:16px;border:2px solid var(--sun);border-radius:20px;background:#2b2a0c}.oh-hold .oh-head{margin:0}.oh-all{min-height:44px;padding:0 16px;border:2px solid var(--sun);border-radius:12px;background:transparent;color:var(--sun);font-weight:800;font-size:14px;font-family:inherit;cursor:pointer}
 .oh-h{display:grid;gap:10px;padding:14px;border:2px solid var(--line);border-radius:16px;background:var(--card)}.oh-h.target{border-color:var(--mint)}.oh-h.stop{border-color:var(--coral)}.oh-h1{display:flex;justify-content:space-between;gap:12px}.oh-h h3{margin:0;font-size:18px}.oh-h1 span{font-size:13px;color:var(--mute)}.oh-px{text-align:right;white-space:nowrap}.oh-px b{display:block;font-size:17px}.oh-plan{display:flex;gap:14px;flex-wrap:wrap;font-weight:800;font-size:15px}
@@ -294,7 +301,7 @@ body{background:radial-gradient(circle at 8% -8%,#15694d 0,transparent 36%),radi
 </style>"""
 
 JS = """<script>(()=>{const root=document.querySelector('.oh');if(!root)return;const us=location.pathname.includes('/ojutam/us/'),PIN=us?'ojutamPinsUS':'ojutamPins',TRACK=us?'ojutamTradeTrackerUS':'ojutamTradeTrackerKRX';const track=(b,on)=>{let t={};try{t=JSON.parse(localStorage.getItem(TRACK)||'{}')||{}}catch(e){}const c=b.dataset.homeStar;if(on&&!t[c])t[c]={snapshot:{...JSON.parse(b.dataset.snap),savedAt:new Date().toISOString()},active:true,bought:false,events:[]};else if(t[c])t[c].active=on;localStorage.setItem(TRACK,JSON.stringify(t))};const read=()=>{try{return JSON.parse(localStorage.getItem(PIN)||'[]')}catch(e){return[]}},paint=()=>{const p=read();root.querySelectorAll('[data-home-star]').forEach(b=>{const on=p.includes(b.dataset.homeStar);b.setAttribute('aria-pressed',on);b.textContent=on?'★ 추적 중':'☆ 추적하기'})};
-root.addEventListener('click',e=>{const star=e.target.closest('[data-home-star]'),tab=e.target.closest('[data-home-list]');if(star){const c=star.dataset.homeStar,p=read(),on=!p.includes(c);localStorage.setItem(PIN,JSON.stringify(on?[...p,c]:p.filter(x=>x!==c)));track(star,on);paint()}if(tab){root.querySelectorAll('[data-home-list]').forEach(b=>b.setAttribute('aria-pressed',b===tab));root.querySelectorAll('[data-list]').forEach(g=>g.hidden=g.dataset.list!==tab.dataset.homeList)}});paint()})()</script>"""
+root.addEventListener('click',e=>{const star=e.target.closest('[data-home-star]');if(star){const c=star.dataset.homeStar,p=read(),on=!p.includes(c);localStorage.setItem(PIN,JSON.stringify(on?[...p,c]:p.filter(x=>x!==c)));track(star,on);paint()}});paint()})()</script>"""
 
 HOLD_JS = "<script>" + (Path(__file__).parent / "ojutam_home_hold.js").read_text(encoding="utf-8") + "</script>"
 
@@ -309,7 +316,7 @@ def home_html(data: dict, frames: dict, signals: dict, market: str, names: dict,
         prices.update(picks["prices"])
     days = f' data-days="{",".join(picks["days"])}"' if picks else ""
     attrs = f'data-day="{esc(data["market_date"])}" data-prices="{esc(json.dumps(prices, ensure_ascii=False, separators=(",", ":")))}"{days}'
-    return f'''{START}{CSS}<div class="oh" {attrs}><div class="oh-main">{market_block(data, frames, MARKETS[market]["indices"], market)}<section id="oh-hold" class="oh-hold" hidden></section>{ojutam_money.money_block(picks["money"]) if picks and picks.get("money") else ""}{filter_ui.dip_block(picks["dip"]) if picks and picks.get("dip") else ""}{filter_ui.picks_block(picks) if picks else ""}{filter_ui.us_block(split) if us else ""}{five_block(best, data, change, us, names, performance(signals, market))}</div><aside class="oh-side">{filter_ui.paper_block(picks["paper"], picks.get("money")) if picks else ""}{change_block(change)}{score_block(performance(signals, market))}<div><a class="oh-cta" href="scan.html">전체 후보 {len(best)}종목 보기</a><a class="oh-tv" href="tv_watchlist.txt" download="ojutam_{market}_{data["market_date"]}.txt">진입 검토 {len(entries)}종목 트레이딩뷰 목록 받기</a></div><p class="oh-foot">차트 모양을 골라주는 탐색 도구예요. 매수·매도 추천이 아니며 투자 판단과 책임은 본인에게 있어요.</p></aside></div>{JS}{HOLD_JS}{END}'''
+    return f'''{START}{CSS}<div class="oh" {attrs}><div class="oh-main">{market_block(data, frames, MARKETS[market]["indices"], market)}<section id="oh-hold" class="oh-hold" hidden></section>{ojutam_money.money_block(picks["money"]) if picks and picks.get("money") else ""}{filter_ui.dip_block(picks["dip"]) if picks and picks.get("dip") else ""}{filter_ui.picks_block(picks) if picks else ""}{filter_ui.us_block(split) if us else ""}{five_block(best, data, change, us, names, performance(signals, market))}</div><aside class="oh-side">{filter_ui.paper_block(picks["paper"], picks.get("money")) if picks else ""}{change_block(change)}{score_block(performance(signals, market), market, names)}<div><a class="oh-cta" href="scan.html">전체 후보 {len(best)}종목 보기</a><a class="oh-tv" href="tv_watchlist.txt" download="ojutam_{market}_{data["market_date"]}.txt">진입 검토 {len(entries)}종목 트레이딩뷰 목록 받기</a></div><p class="oh-foot">차트 모양을 골라주는 탐색 도구예요. 매수·매도 추천이 아니며 투자 판단과 책임은 본인에게 있어요.</p></aside></div>{JS}{HOLD_JS}{END}'''
 
 
 def place(text: str, block: str) -> str:

@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -174,8 +175,27 @@ class HomePageTests(unittest.TestCase):
         data["candidates"] = rows
         page = home.home_html(data, {"kospi": {"D": {"rows": [{"time": "2026-12-15", "close": 100}, {"time": "2026-12-16", "close": 101}]}}}, {"days": {}, "summary": {}}, "kr", {"A": "눌림"})
         self.assertIn("오늘 볼 10개", page)
-        self.assertEqual(page.count('<details class="oh-card"') // 2, 10)
+        self.assertEqual(page.count('<details class="oh-card"'), 10)
         self.assertIn("10위와 같은 점수인 종목이 2개 더", page)
+
+    def test_screen_hides_trial_score_and_shows_what_each_shape_did(self):
+        data, best, row = self.fixture()
+        page = home.home_html(data, {"kospi": {"D": {"rows": [{"time": "2026-12-15", "close": 100}, {"time": "2026-12-16", "close": 101}]}}}, {"days": {}, "summary": {}}, "kr", {"A": "눌림"})
+        self.assertNotIn("실험", page)
+        self.assertNotIn("data-home-list", page)
+        self.assertIn("A형 과거, 10일 뒤 평균", page)
+        self.assertIn("100번 중 43번 올랐어요", page)
+        self.assertIn("모양마다 과거 성적", page)
+        signals = {"days": {}}
+        home.record(signals, "2026-12-16", best)
+        self.assertIn("70", json.dumps(signals))  # 화면에서만 뺐고 기록은 이어 간다
+
+    def test_scan_page_uses_the_same_shape_results_as_home(self):
+        js = (Path(__file__).resolve().parents[1] / "outputs" / "ojutam" / "scan_v6.js").read_text(encoding="utf-8")
+        self.assertNotIn("trial", js)
+        shown = json.loads(re.search(r"const TYPE_PAST=(\{.*?\});", js).group(1))
+        for market, past in home.TYPE_PAST.items():
+            self.assertEqual(shown[market], {"base": past["base"], **{k: list(v) for k, v in past["types"].items()}})
 
     def test_page_carries_prices_for_holding_check_and_keeps_the_cat(self):
         data, best, row = self.fixture()
@@ -255,6 +275,8 @@ class MoneyVoteTests(unittest.TestCase):
         self.assertIn("코스피 1표 · 미국 S&P500 2표 · 나스닥100 1표", text)
         self.assertIn("보장하지 않아요", text)
         self.assertEqual(text.count("<output"), 6)
+        self.assertIn("얼마나 들고 있으면 이득이었나", text)
+        self.assertIn("약속은 아니에요", text)
 
     def test_nasdaq_wins_when_it_rises_most(self):
         import ojutam_money as om

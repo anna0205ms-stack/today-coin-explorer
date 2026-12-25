@@ -26,6 +26,9 @@ FUNDS = {"us": ("360750", "미국 S&P500"), "ndx": ("133690", "미국 나스닥1
 CRASH = 83  # 나스닥100이 2000~2002년에 빠진 폭(달러)
 PAST = {"이 나누기": (9.6, -18, 0), "나스닥100만": (22.3, -32, 1), "미국 S&P500만": (7.9, -32, 11), "코스피만": (5.9, -55, 25)}  # 몇 배, 가장 크게 빠진 폭, 3년 들고 손해 볼 확률
 
+# 아무 날에나 시작해서 들고 있었을 때 이득이었던 비율(%). 돈 나누기와 코스피, 2005~2026년 일별, 세금 전. PAST와 같은 계산이다.
+HOLD = (("1개월", 64, 57), ("6개월", 82, 60), ("1년", 91, 64), ("2년", 98, 67), ("3년", 100, 75))
+
 
 def get(url: str, **params) -> list:
     for attempt in range(3):
@@ -137,9 +140,16 @@ def money(index: list, closes: dict, fx: dict, funds: dict, start: str, dip: lis
 CSS = """<style>.om{padding:18px;border:2px solid var(--sun);border-radius:18px;background:var(--card);margin-bottom:18px}.om h2{margin:0}.om p{margin:6px 0;font-size:14px;line-height:1.6;color:var(--mute)}.om b{color:var(--ink)}
 .om-list{display:grid;gap:7px;margin:14px 0}.om-list div{display:grid;grid-template-columns:96px 1fr 128px;gap:8px;align-items:center;font-size:14px;font-weight:700}.om-list i{display:block;height:16px;border-radius:6px;min-width:3px}.om-list span:last-child{text-align:right;white-space:nowrap}
 .om table{width:100%;border-collapse:collapse;font-size:13.5px;margin:10px 0}.om td,.om th{padding:6px 4px;border-top:1px solid var(--line);text-align:right}.om td:first-child,.om th:first-child{text-align:left}.om .om-warn{color:var(--ink)}
+.om-hold{margin-top:18px;padding-top:16px;border-top:2px dashed var(--line)}.om-hold h3{margin:0;font-size:17px}.om-hold em{white-space:nowrap;font-style:normal;font-weight:800;color:#4df5ae;margin-left:4px}.om-hold em::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;background:#4df5ae}.om-hold em.k{color:#a9bdb4}.om-hold em.k::before{background:#6f877c}.om-hold div{display:grid;grid-template-columns:52px 1fr;gap:3px 8px;align-items:center;margin-top:10px;font-size:14px}.om-hold div b{grid-row:span 2}.om-hold div span{display:flex;align-items:center;gap:8px;font-weight:800}.om-hold div i{display:block;height:14px;border-radius:5px;background:#4df5ae}.om-hold div .k{color:#a9bdb4;font-size:12.5px}.om-hold div .k i{height:8px;background:#6f877c}
 .om-calc{margin:14px 0;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px}.om-calc summary{cursor:pointer;font-weight:800;min-height:32px;line-height:32px}.om-calc label{display:grid;grid-template-columns:96px minmax(0,1fr) 128px;gap:8px;align-items:center;margin-top:8px;font-size:14px;font-weight:700}.om-calc input{width:100%;box-sizing:border-box;min-height:42px;padding:0 10px;border:1.5px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);font:700 16px inherit;font-family:inherit}.om-calc output{text-align:right}@media(max-width:760px){.om-calc label{grid-template-columns:82px minmax(0,1fr) 104px;gap:6px;font-size:13px}.om-calc input{padding:0 8px;appearance:textfield;-moz-appearance:textfield}.om-calc input::-webkit-inner-spin-button{display:none}}</style>"""
 JS = "<script>" + (Path(__file__).parent / "ojutam_money.js").read_text(encoding="utf-8") + "</script>"
 LOOK = {"us": ("미국 S&P500", "#8fb8ff"), "ndx": ("나스닥100", "#66cbff"), "kospi": ("코스피", "#4df5ae"), "gold": ("금", "#ffd23f"), "bond": ("미국 국채", "#d9a7ff"), "cash": ("현금", "#a9bdb4")}
+
+
+def hold_block() -> str:
+    """얼마나 오래 들고 있어야 이득이었는지."""
+    rows = "".join(f'<div><b>{n}</b><span><i style="width:{a * .8:.0f}%"></i>{a}%</span><span class="k"><i style="width:{b * .8:.0f}%"></i>{b}%</span></div>' for n, a, b in HOLD)
+    return f'''<div class="om-hold"><h3>얼마나 들고 있으면 이득이었나</h3><p>아무 날에나 시작했을 때 이득으로 끝난 비율이에요. <em>돈 나누기</em> <em class="k">코스피</em></p>{rows}<p class="om-warn"><b>한 달만 보면 세 번에 한 번은 손해였어요. 3년을 채운 경우는 모두 이득이었고</b>, 가장 나쁜 때가 +1%였어요. 코스피는 3년을 들고도 -32%인 때가 있었어요.</p><p>2005~26년 기록이라 겹치지 않는 3년은 일곱 번뿐이에요. 중간에는 -18%까지 빠진 적도 있어요. 앞으로도 꼭 이득이라는 약속은 아니에요. 1년 안에 쓸 돈은 넣지 마세요.</p></div>'''
 
 
 def money_block(m: dict) -> str:
@@ -151,6 +161,6 @@ def money_block(m: dict) -> str:
     rows = "".join(row(k, LOOK[k][0], f'<output data-k="{k}">-</output>') for k in LOOK) + row("add", "새로 넣을 돈", "<span></span>")
     calc = f'<details class="om-calc" id="om-calc" data-parts="{html.escape(json.dumps(p))}" open><summary>내 돈 맞추기</summary><p>지금 가진 금액을 만 원 단위로 적으면 사고팔 금액이 나와요. 이 기기에만 저장돼요.</p>{rows}</details>'
     table = "".join(f"<tr><td>{html.escape(n)}</td><td>{x}배</td><td>{w}%</td><td>{r}%</td></tr>" for n, (x, w, r) in PAST.items())
-    return f'''{CSS}<section class="om"><h2>이번 달 돈 나누기</h2><p>1,000만 원이라면 이렇게예요. 한 달에 한 번만 바꿔요. ({int(d[4:6])}/{int(d[6:])} 종가 기준)</p><div class="om-list">{bars}</div>
+    return f'''{CSS}<section class="om"><h2>이번 달 돈 나누기 <span class="oh-tag buy">돈 넣을 곳은 여기</span></h2><p>1,000만 원이라면 이렇게예요. 한 달에 한 번만 바꿔요. ({int(d[4:6])}/{int(d[6:])} 종가 기준)</p><div class="om-list">{bars}</div>
 <p><b>주식 자리:</b> 3·6·9·12개월 힘겨루기에서 {won}. {calm}</p>{calc}
-<table><tr><th>2005~2026년</th><th>돈이 몇 배</th><th>가장 크게<br>빠졌을 때</th><th>3년 뒤 손해<br>였던 비율</th></tr>{table}</table><p class="om-warn">세금 전 과거 성적이고 앞으로를 보장하지 않아요. 나스닥100은 지나고 보니 가장 많이 올랐지만, 2000~02년에는 달러로 {CRASH}% 빠졌어요. 그래서 하나에 다 걸지 않고 나눠요.</p></section>{JS}'''
+<table><tr><th>2005~2026년</th><th>돈이 몇 배</th><th>가장 크게<br>빠졌을 때</th><th>3년 뒤 손해<br>였던 비율</th></tr>{table}</table><p class="om-warn">세금 전 과거 성적이고 앞으로를 보장하지 않아요. 나스닥100은 지나고 보니 가장 많이 올랐지만, 2000~02년에는 달러로 {CRASH}% 빠졌어요. 그래서 하나에 다 걸지 않고 나눠요.</p>{hold_block()}</section>{JS}'''

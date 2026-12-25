@@ -66,7 +66,7 @@ def picks_block(d: dict) -> str:
     note = f' {"·".join(red)}은 빨간불이라 뺐어요.' if red else ""
     tight = ", ".join(f'{esc(x["n"])}({x["rr"]:.1f}배)' for x in d["tight"])
     wait = ", ".join(esc(x["n"]) for x in d["wait"][:12])
-    return f'''<section class="of-picks"><div class="oh-head"><div><h2>거름망 통과 {n}종목</h2><p>자기 지지선에 와서 반전까지 확인됐고, 먹을 폭이 잃을 폭보다 큰(1:1 이상) 종목이에요.{note}</p><p><b>아직 연습용이에요.</b> 2020~26년에는 약 2.5배가 됐지만 2011~19년에는 20%쯤 잃었던 규칙이라, 진짜 돈 대신 모의 매매로 지켜봐요.</p></div></div><div class="of-steps"><span>거래 많은 종목 <b>{a}</b></span><span>튼튼한 종목 <b>{b}</b></span><span>지지선 도착 <b>{c}</b></span><span>신호등+반전 확인 <b>{r}</b></span><span>1:1 자리 <b>{n}</b></span></div><div class="of-grid">{cards}</div>{f'<p class="of-wait">자리가 나빠서 뺀 종목(먹을 폭이 잃을 폭보다 작음): {tight}</p>' if tight else ""}{f'<p class="of-wait">아직 사지 않고 기다리는 종목(지지선 도착, 반전 전): {wait}</p>' if wait else ""}</section>'''
+    return f'''<section class="of-picks"><div class="oh-head"><div><h2>거름망 통과 {n}종목 <span class="oh-tag">연습용</span></h2><p>자기 지지선에 와서 반전까지 확인됐고, 먹을 폭이 잃을 폭보다 큰(1:1 이상) 종목이에요.{note}</p><p><b>아직 연습용이에요.</b> 2020~26년에는 약 2.5배가 됐지만 2011~19년에는 20%쯤 잃었던 규칙이라, 진짜 돈 대신 모의 매매로 지켜봐요.</p></div></div><div class="of-steps"><span>거래 많은 종목 <b>{a}</b></span><span>튼튼한 종목 <b>{b}</b></span><span>지지선 도착 <b>{c}</b></span><span>신호등+반전 확인 <b>{r}</b></span><span>1:1 자리 <b>{n}</b></span></div><div class="of-grid">{cards}</div>{f'<p class="of-wait">자리가 나빠서 뺀 종목(먹을 폭이 잃을 폭보다 작음): {tight}</p>' if tight else ""}{f'<p class="of-wait">아직 사지 않고 기다리는 종목(지지선 도착, 반전 전): {wait}</p>' if wait else ""}</section>'''
 
 
 def dip_block(d: dict) -> str:
@@ -132,7 +132,7 @@ def us_block(m: dict | None) -> str:
         a, b = m["parts"]["us"], m["parts"]["ndx"]
         share = f'<p class="of-big">이번 달 미국 몫 {a + b}%</p><p class="oh-note">1,000만 원이라면 나스닥100에 {b * 10}만 원, S&amp;P500에 {a * 10}만 원이에요. 나머지를 어디에 둘지는 <a href="../">국장 화면의 돈 나누기</a>에 있어요.</p>'
     rows = "".join(f"<tr><td>{n}</td><td>{y}%</td><td>{w}%</td></tr>" for n, y, w in US_PAST)
-    return f'''<section class="oh-perf of-paper of-us"><h2>미장은 종목보다 지수예요</h2>{share}<table><tr><th>2004~2026년, 달러</th><th>1년에</th><th>가장 크게<br>빠졌을 때</th></tr>{rows}</table><p class="oh-note">S&amp;P500에 들었던 종목으로 고르는 방법 28가지를 시험했어요. 위험까지 따지면 지수를 뚜렷하게 이긴 방법이 없었어요. 사라진 회사 자료가 일부 빠져서 종목 성적은 실제보다 좋게 나온 값이에요. 앞으로를 보장하지 않아요.</p></section>'''
+    return f'''<section class="oh-perf of-paper of-us"><h2>미장은 종목보다 지수예요 <span class="oh-tag buy">돈 넣을 곳은 여기</span></h2>{share}<table><tr><th>2004~2026년, 달러</th><th>1년에</th><th>가장 크게<br>빠졌을 때</th></tr>{rows}</table><p class="oh-note">S&amp;P500에 들었던 종목으로 고르는 방법 28가지를 시험했어요. 위험까지 따지면 지수를 뚜렷하게 이긴 방법이 없었어요. 사라진 회사 자료가 일부 빠져서 종목 성적은 실제보다 좋게 나온 값이에요. 앞으로를 보장하지 않아요.</p></section>'''
 
 
 def chart_first(text: str, marks: dict, sub: str = "시장이 박스 어디쯤인지 먼저 보고, 아래에서 종목을 골라요.") -> str:
