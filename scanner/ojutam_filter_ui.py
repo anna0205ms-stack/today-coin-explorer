@@ -68,6 +68,17 @@ def picks_block(d: dict) -> str:
     return f'''<section class="of-picks"><div class="oh-head"><div><h2>거름망 통과 {n}종목</h2><p>자기 지지선에 와서 반전까지 확인됐고, 먹을 폭이 잃을 폭보다 큰(1:1 이상) 종목이에요.{note}</p><p><b>아직 연습용이에요.</b> 2020~26년에는 약 2.5배가 됐지만 2011~19년에는 20%쯤 잃었던 규칙이라, 진짜 돈 대신 모의 매매로 지켜봐요.</p></div></div><div class="of-steps"><span>거래 많은 종목 <b>{a}</b></span><span>튼튼한 종목 <b>{b}</b></span><span>지지선 도착 <b>{c}</b></span><span>신호등+반전 확인 <b>{r}</b></span><span>1:1 자리 <b>{n}</b></span></div><div class="of-grid">{cards}</div>{f'<p class="of-wait">자리가 나빠서 뺀 종목(먹을 폭이 잃을 폭보다 작음): {tight}</p>' if tight else ""}{f'<p class="of-wait">아직 사지 않고 기다리는 종목(지지선 도착, 반전 전): {wait}</p>' if wait else ""}</section>'''
 
 
+def dip_block(d: dict) -> str:
+    """급락 되돌림: 얼마나 한꺼번에 눌렸는지, 오늘이 사는 날인지, 가짜 돈 성적."""
+    share, p = d["share"] * 100, d["paper"]
+    head = "오늘은 사는 날이에요 (연습용)" if d["on"] else "오늘은 쉬는 날이에요"
+    rows = "".join(f'<li><b>{esc(x["n"])}</b> {won(x["p"])}원 {pct(x["chg"])} · 5일선 {won(x["ma5"])}원</li>' for x in d["list"])
+    plan = f'<ul>{rows}</ul><p class="oh-note">다음 거래일 아침에 사고, 5일선 위로 마감하면 그다음 날 아침에 팔아요. 10일이 지나도 못 올라오면 팔아요.</p>' if d["on"] else ""
+    hold = "".join(f'<li>{esc(h["name"])} {pct((h["last"] / h["buy"] - 1) * 100)}{" · 다음 날 팔 차례" if h["exit"] else ""}</li>' for h in p["hold"])
+    done = f' 끝난 매매 {p["trades"]}번 중 {p["wins"]}번 벌었어요.' if p["trades"] else ""
+    return f'''<section class="oh-perf of-paper of-dip"><h2>급락 되돌림: {head}</h2><p class="oh-note">튼튼한 종목들이 같은 날 한꺼번에 눌렸을 때만 사서 며칠 안에 파는 방법이에요. 혼자만 떨어진 종목은 사지 않아요.</p><div class="of-p" style="background:linear-gradient(90deg,#33463d 40%,#22c36b 40%);margin-top:14px"><b style="left:{min(100, share * 2):.0f}%"></b></div><div class="of-z" style="color:var(--mute)"><span>지금 {share:.0f}% 눌림 ({d["pool"]}종목 중 {d["low"]})</span><span>20%부터 사는 날</span></div>{plan}<ul>{hold}</ul><p class="oh-note">가짜 돈 1,000만 원 → <b>{won(p["money"])}원</b> {pct(p["ret"])} ({md(p["start"])}부터).{done}</p><p class="oh-note">과거 시험에서 승률은 2011~19년 69%, 2020~26년 67%였어요. 1년에 열흘쯤만 나오고, 2022년처럼 잃은 해도 있어요.</p></section>'''
+
+
 def paper_block(p: dict, money: dict | None = None) -> str:
     curve = [v for _, v in p["curve"]]
     svg = ""

@@ -66,6 +66,20 @@ class FilterTests(unittest.TestCase):
         run = lambda hi: len(picks.simulate({days[25]: [{"c": "A", "n": "가", "p": 100, "stop": 90, "s": 1, "hi": hi}]}, {"A": rows}, rows, days[25])["hold"])
         self.assertEqual((run(110), run(109)), (1, 0))
 
+    def test_dip_day_needs_many_strong_stocks_down_together(self):
+        import ojutam_picks as picks
+        table = lambda low: pd.DataFrame({"s": [.9] * 10 + [.1] * 5, "price": 100., "ma200": 90., "rsi2": [2.] * low + [50.] * (10 - low) + [1.] * 5})
+        self.assertEqual([picks.dip(table(n))["on"] for n in (0, 1, 2)], [False, False, True])
+        self.assertEqual(picks.dip(table(2))["low"], 2)
+
+    def test_dip_paper_sells_next_open_after_closing_above_ma5(self):
+        import ojutam_picks as picks
+        days = [d.strftime("%Y%m%d") for d in pd.bdate_range("2026-10-01", periods=40)]
+        run = lambda price: picks.simulate({days[10]: [{"c": "A", "n": "가", "p": 90, "stop": 0, "s": 98}]}, {"A": [[d, p, p, p, p, 1] for d, p in zip(days, price)]}, [[d, 1, 1, 1, 1, 1] for d in days], days[10], dip=True)["done"][0]
+        up = run([100] * 10 + [90, 90, 89, 99] + [100] * 26)
+        self.assertEqual((up["from"], up["to"], up["why"]), (days[11], days[14], "5일선 위 마감"))
+        self.assertEqual(run([100 - i for i in range(40)])["to"], days[21])  # 계속 내리면 10거래일 뒤
+
     def test_ma20_rule_waits_three_sessions(self):
         h = '{rule:"ma20",buy:100,stop:90,target:null,boughtAt:"2026-12-21T01:00:00Z"}'
         run = lambda expr: json.loads(subprocess.run(["node", "-e", f"const OH=require({json.dumps(str(HOLD_JS))});console.log(JSON.stringify({expr}))"], capture_output=True, text=True, encoding="utf-8", check=True).stdout)

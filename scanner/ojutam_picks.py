@@ -29,6 +29,12 @@ GRACE = 3            # 산 날을 1일째로 셀 때, 3일째까지는 손절가
 MAX_HOLD = 60
 ROOM = 1.0           # 1:1 자리: 전고점까지 남은 폭이 손절까지 잃을 폭보다 작으면 사지 않는다
 HIGH_DAYS = 60       # 전고점 = 최근 60거래일 최고가
+# 급락 되돌림: 튼튼하고 200일선 위인 종목이 같은 날 한꺼번에 눌리면 사고, 5일선 위로 마감하면 다음 날 시가에 판다
+DIP_RSI = 5          # RSI(2)가 이보다 낮으면 눌린 종목
+DIP_SHARE = 0.20     # 눌린 종목이 이 비율을 넘는 날에만 산다
+DIP_MA = 5
+DIP_HOLD = 10
+DIP_FEE = 0.0025     # 급락한 다음 날 아침이라 비용을 더 크게 잡는다
 
 
 def room(price: float, stop: float, high: float) -> float:
@@ -57,7 +63,9 @@ def factors(bars: list, last: str) -> dict | None:
     c, r = f.c, f.c.pct_change()
     if (f.c * f.v).tail(20).median() < 3e9 or c.iloc[-1] < 1000 or r.tail(250).abs().max() > .32 or f.v.iloc[-1] <= 0:
         return None
-    return {"up": c.iloc[-6] / c.iloc[-126] - 1, "calm": -r.tail(60).std(), "price": c.iloc[-1], "chg": r.iloc[-1] * 100, "ma": c.tail(MA).mean()}
+    move = c.diff()
+    gain, loss = (m.ewm(alpha=.5, min_periods=2).mean().iloc[-1] for m in (move.clip(lower=0), -move.clip(upper=0)))
+    return {"rsi2": 100 * gain / (gain + loss) if gain + loss else 50, "ma5": c.tail(DIP_MA).mean(), "ma200": c.tail(200).mean(), "up": c.iloc[-6] / c.iloc[-126] - 1, "calm": -r.tail(60).std(), "price": c.iloc[-1], "chg": r.iloc[-1] * 100, "ma": c.tail(MA).mean()}
 
 
 def strength(table: pd.DataFrame) -> pd.Series:
@@ -65,8 +73,18 @@ def strength(table: pd.DataFrame) -> pd.Series:
     return (table.up.rank(pct=True) + table.calm.rank(pct=True)).rank(pct=True)
 
 
-def simulate(signals: dict, bars: dict, index: list, start: str) -> dict:
-    """고른 다음 날 시가에 사고, 손절가에 닿으면 그날, 20일선 아래로 마감하면 다음 날 시가에 판다."""
+def dip(table: pd.DataFrame) -> dict:
+    """튼튼하고 200일선 위인 종목 가운데 몇 %가 한꺼번에 눌렸는지."""
+    pool = table[(table.s >= STRONG) & (table.price > table.ma200)]
+    low = pool[pool.rsi2 < DIP_RSI].sort_values("rsi2")
+    share = len(low) / len(pool) if len(pool) else 0
+    return {"pool": len(pool), "low": len(low), "share": share, "on": share >= DIP_SHARE, "codes": list(low.index)}
+
+
+def simulate(signals: dict, bars: dict, index: list, start: str, dip: bool = False) -> dict:
+    """고른 다음 날 시가에 사고, 손절가에 닿으면 그날, 20일선 아래로 마감하면 다음 날 시가에 판다.
+    dip이면 손절가 없이 5일선 위로 마감한 다음 날 시가에 판다."""
+    MA, GRACE, MAX_HOLD, FEE = (DIP_MA, 0, DIP_HOLD, DIP_FEE) if dip else (globals()[k] for k in ("MA", "GRACE", "MAX_HOLD", "FEE"))
     days = [r[0] for r in index if r[0] >= start]
     at = {c: {r[0]: r for r in b} for c, b in bars.items()}
     ma = {c: dict(zip((r[0] for r in b), pd.Series([r[4] for r in b]).rolling(MA).mean())) for c, b in bars.items()}
@@ -107,8 +125,8 @@ def simulate(signals: dict, bars: dict, index: list, start: str) -> dict:
                 sell(code, min(row[1], p["stop"]), day, "손절가")
                 continue
             p["last"] = row[4]
-            if p["held"] > GRACE and row[4] < ma[code][day]:
-                p["exit"] = "20일선 아래 마감"
+            if p["held"] > GRACE and (row[4] > ma[code][day] if dip else row[4] < ma[code][day]):
+                p["exit"] = "5일선 위 마감" if dip else "20일선 아래 마감"
             elif p["held"] >= MAX_HOLD:
                 p["exit"] = f"{MAX_HOLD}일 지남"
         curve.append([day, cash + sum(p["qty"] * p["last"] for p in pos.values())])
@@ -146,7 +164,8 @@ def build() -> None:
     snap = snap[~snap.Name.str.contains(EXCLUDE_PATTERN)].sort_values("Amount", ascending=False)
     snap = snap[snap.Amount >= 5e8]  # 하루만 거래가 준 종목까지 넉넉히 받고, 20일 중앙값 30억은 아래에서 거른다
     paper = json.loads(PAPER.read_text(encoding="utf-8")) if PAPER.exists() else {"start": last, "signals": {}}
-    traded = {s["c"] for v in paper["signals"].values() for s in v}
+    paper.setdefault("dip", {"start": last, "signals": {}})
+    traded = {s["c"] for book in (paper, paper["dip"]) for v in book["signals"].values() for s in v}
     codes = list(dict.fromkeys([*snap.Code, *traded]))
     with ThreadPoolExecutor(12) as pool:
         bars = dict(zip(codes, map(closed, pool.map(lambda c: fetch_bars(c, start, end), codes))))
@@ -174,9 +193,16 @@ def build() -> None:
     picks = [x for x in ready if x["rr"] >= ROOM]
     paper["signals"][last] = [{k: x[k] for k in ("c", "n", "p", "stop", "s", "hi")} for x in picks]
     result = simulate(paper["signals"], {c: bars[c] for c in traded | {x["c"] for x in picks}}, index["KOSPI"], paper["start"])
+    fall = dip(table)
+    row = lambda c: {"c": c, "n": info[c]["Name"], "p": table.price[c], "chg": round(table.chg[c], 2), "rsi": round(table.rsi2[c], 1), "ma5": round(table.ma5[c], 1), "stop": 0, "s": round(100 - table.rsi2[c], 2)}
+    fall["list"] = [row(c) for c in fall.pop("codes")[:SLOTS]] if fall["on"] else []
+    paper["dip"]["signals"].pop(last, None)
+    if fall["on"]:
+        paper["dip"]["signals"][last] = [{k: x[k] for k in ("c", "n", "p", "stop", "s")} for x in fall["list"]]
+    fall["paper"] = simulate(paper["dip"]["signals"], {c: bars[c] for c in traded | {x["c"] for x in fall["list"]}}, index["KOSPI"], paper["dip"]["start"], dip=True)
     PAPER.write_text(json.dumps(paper, ensure_ascii=False, indent=1), encoding="utf-8")
     out = {"date": f"{last[:4]}-{last[4:6]}-{last[6:]}", "light": light, "picks": picks, "tight": [{k: x[k] for k in ("c", "n", "p", "stop", "hi", "rr")} for x in ready if x["rr"] < ROOM], "wait": [x for x in ranked(found["wait"]) if open_(x["c"])],
-           "steps": [len(table), len(strong), len(found["hits"]) + len(found["wait"]), len(ready), len(picks)], "paper": result, "money": vote(paper["start"], last),
+           "steps": [len(table), len(strong), len(found["hits"]) + len(found["wait"]), len(ready), len(picks)], "paper": result, "dip": fall, "money": vote(paper["start"], last),
            "days": [r[0] for r in index["KOSPI"][-90:]], "prices": {c: {"n": info[c]["Name"], "p": r.price, "m": round(r.ma, 1)} for c, r in table.iterrows()}}
     (OUT / "picks.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("OJUTAM picks", out["date"], out["steps"], [x["n"] for x in picks], {m: v["color"] for m, v in light.items()}, f"빈 종목 {empty}")
