@@ -17,6 +17,8 @@ on:
       - "scanner/ojutam_home.py"
       - "scanner/ojutam_picks.py"
       - "scanner/ojutam_filter_ui.py"
+      - "scanner/ojutam_skin.py"
+      - "scanner/ojutam_calc.js"
       - "scanner/ojutam_money.py"
       - "scanner/ojutam_money.js"
       - "scanner/ojutam_trade_logic.py"
@@ -158,15 +160,21 @@ jobs:
           if git diff --cached --quiet; then
             echo "No OJUTAM output changes"
           else
-            git commit -m "ojutam: $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')"
-            git restore --worktree .
-            for n in 1 2 3; do
-              if git pull --rebase origin main && git push origin HEAD:main; then
-                break
-              fi
-              git rebase --abort 2>/dev/null || true
+            # 코인 작업도 outputs/ojutam의 머리글을 고쳐 저장한다. 줄 단위로 합치면 충돌하므로
+            # 최신 main 위에 이번에 만든 주식 파일을 통째로 올린다.
+            msg="ojutam: $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')"
+            git commit -m "$msg"
+            made=$(git rev-parse HEAD)
+            files=$(git ls-files history/ojutam_*.json)
+            for n in 1 2 3 4 5; do
+              git fetch origin main
+              git reset --hard origin/main
+              git checkout "$made" -- outputs/ojutam $files
+              git diff --cached --quiet && break
+              git commit -m "$msg"
+              if git push origin HEAD:main; then break; fi
+              if [ "$n" = "5" ]; then exit 1; fi
               sleep $((n * 5))
-              if [ "$n" = "3" ]; then exit 1; fi
             done
           fi
       - uses: actions/configure-pages@v5
