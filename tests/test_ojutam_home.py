@@ -58,6 +58,14 @@ class FilterTests(unittest.TestCase):
         gap = picks.simulate({days[25]: [{"c": "A", "n": "가", "p": 125, "stop": 120, "s": 1}]}, {"A": rows}, rows, days[25])
         self.assertEqual((gap["done"][0]["sell"], gap["done"][0]["why"]), (90, "손절가"))
 
+    def test_buys_only_when_room_to_high_is_at_least_the_loss(self):
+        import ojutam_picks as picks
+        self.assertEqual((picks.room(100, 90, 110), picks.room(100, 90, 105), picks.room(90, 90, 110)), (1, .5, 0))
+        days = [d.strftime("%Y%m%d") for d in pd.bdate_range("2026-10-01", periods=30)]
+        rows = [[d, 100, 101, 99, 100, 1] for d in days]
+        run = lambda hi: len(picks.simulate({days[25]: [{"c": "A", "n": "가", "p": 100, "stop": 90, "s": 1, "hi": hi}]}, {"A": rows}, rows, days[25])["hold"])
+        self.assertEqual((run(110), run(109)), (1, 0))
+
     def test_ma20_rule_waits_three_sessions(self):
         h = '{rule:"ma20",buy:100,stop:90,target:null,boughtAt:"2026-12-21T01:00:00Z"}'
         run = lambda expr: json.loads(subprocess.run(["node", "-e", f"const OH=require({json.dumps(str(HOLD_JS))});console.log(JSON.stringify({expr}))"], capture_output=True, text=True, encoding="utf-8", check=True).stdout)

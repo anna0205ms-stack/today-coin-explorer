@@ -41,11 +41,12 @@ def candles(x: dict) -> str:
     ma = [(i, sum(b[4] for b in bars[i - 19:i + 1]) / 20) for i in range(19, len(bars))]
     out.append('<path fill="none" stroke="#ffd23f" stroke-width="1.8" d="M' + "L".join(f"{cx(i):.1f} {y(v):.1f}" for i, v in ma) + '"/>')
     out.append(f'<path d="M0 {y(x["stop"]):.1f}H{w}" stroke="#ff7468" stroke-width="1.6" stroke-dasharray="5 4"/>')
+    out.append(f'<path d="M0 {y(x["hi"]):.1f}H{w}" stroke="#7fb8ff" stroke-width="1.6" stroke-dasharray="5 4"/>')
     j = next((i for i, b in enumerate(bars) if b[0] == x["rev"]), None)
     if j is not None:
         ty = min(h - 3, y(bars[j][3]) + 14)
         out.append(f'<path d="M{cx(j):.1f} {ty - 11:.1f}l5 9h-10z" fill="#fff"/>')
-    return f'<svg viewBox="0 0 {w} {h}" role="img" aria-label="{esc(x["n"])} 최근 60일 봉차트. 초록 띠는 지지선, 빨간 점선은 손절가, 노란 선은 20일선">{"".join(out)}</svg>'
+    return f'<svg viewBox="0 0 {w} {h}" role="img" aria-label="{esc(x["n"])} 최근 60일 봉차트. 초록 띠는 지지선, 빨간 점선은 손절가, 파란 점선은 전고점, 노란 선은 20일선">{"".join(out)}</svg>'
 
 
 def pick_card(x: dict) -> str:
@@ -53,17 +54,18 @@ def pick_card(x: dict) -> str:
     sell = f"20일선 아래로 마감하면 다음 날 아침 ({line})" if x["p"] >= x["ma"] else f"산 뒤 3거래일이 지나도 20일선 아래면 다음 날 아침 ({line}, 아직 아래예요)"
     risk = (1 - x["stop"] / x["p"]) * 100
     return f'''<article class="of-card"><div class="of-h"><div><h3>{esc(x["n"])}</h3><small>{esc(x["c"])} · 튼튼함 상위 {max(1, round((1 - x["s"]) * 100))}%</small></div><div><strong>{won(x["p"])}원</strong>{pct(x["chg"])}</div></div>{candles(x)}
-<div class="of-plan"><span><b>왜</b>{md(x["rev"])}에 {esc(x["kind"])}에서 반전 캔들, {md(x["conf"])}에 다음 봉이 확인</span><span><b>손절</b>{won(x["stop"])}원에 닿으면 (지금보다 -{risk:.1f}%)</span><span><b>팔 때</b>{sell}</span></div>
+<div class="of-plan"><span><b>왜</b>{md(x["rev"])}에 {esc(x["kind"])}에서 반전 캔들, {md(x["conf"])}에 다음 봉이 확인</span><span><b>자리</b>전고점 {won(x["hi"])}원까지 +{(x["hi"] / x["p"] - 1) * 100:.1f}%, 손절까지 -{risk:.1f}% → 먹을 폭이 {x["rr"]:.1f}배</span><span><b>손절</b>{won(x["stop"])}원에 닿으면 (지금보다 -{risk:.1f}%)</span><span><b>팔 때</b>{sell}. 전고점에 닿아도 20일선 위면 계속 들고 가요</span></div>
 <div class="of-act"><button type="button" data-buy="{esc(x["c"])}" data-name="{esc(x["n"])}" data-px="{x["p"]:.0f}" data-stop="{x["stop"]:.0f}" data-rule="ma20">샀어요</button><a href="https://www.tradingview.com/chart/?symbol=KRX%3A{esc(x["c"])}" target="_blank" rel="noopener">트레이딩뷰</a></div></article>'''
 
 
 def picks_block(d: dict) -> str:
-    a, b, c, n = d["steps"]
+    a, b, c, r, n = d["steps"]
     cards = "".join(map(pick_card, d["picks"])) or '<p class="oh-empty">오늘은 거름망을 통과한 종목이 없어요. 없는 날은 쉬는 날이에요.</p>'
     red = [k for k, v in (("코스피", d["light"]["KOSPI"]), ("코스닥", d["light"]["KOSDAQ"])) if v["color"] == "red"]
     note = f' {"·".join(red)}은 빨간불이라 뺐어요.' if red else ""
+    tight = ", ".join(f'{esc(x["n"])}({x["rr"]:.1f}배)' for x in d["tight"])
     wait = ", ".join(esc(x["n"]) for x in d["wait"][:12])
-    return f'''<section class="of-picks"><div class="oh-head"><div><h2>거름망 통과 {n}종목</h2><p>자기 지지선에 와서 반전까지 확인된 튼튼한 종목이에요.{note}</p><p><b>아직 연습용이에요.</b> 2020~26년에는 3배가 됐지만 2011~19년에는 반토막 났던 규칙이라, 진짜 돈 대신 모의 매매로 지켜봐요.</p></div></div><div class="of-steps"><span>거래 많은 종목 <b>{a}</b></span><span>튼튼한 종목 <b>{b}</b></span><span>지지선 도착 <b>{c}</b></span><span>신호등+반전 확인 <b>{n}</b></span></div><div class="of-grid">{cards}</div>{f'<p class="of-wait">아직 사지 않고 기다리는 종목(지지선 도착, 반전 전): {wait}</p>' if wait else ""}</section>'''
+    return f'''<section class="of-picks"><div class="oh-head"><div><h2>거름망 통과 {n}종목</h2><p>자기 지지선에 와서 반전까지 확인됐고, 먹을 폭이 잃을 폭보다 큰(1:1 이상) 종목이에요.{note}</p><p><b>아직 연습용이에요.</b> 2020~26년에는 약 2.5배가 됐지만 2011~19년에는 20%쯤 잃었던 규칙이라, 진짜 돈 대신 모의 매매로 지켜봐요.</p></div></div><div class="of-steps"><span>거래 많은 종목 <b>{a}</b></span><span>튼튼한 종목 <b>{b}</b></span><span>지지선 도착 <b>{c}</b></span><span>신호등+반전 확인 <b>{r}</b></span><span>1:1 자리 <b>{n}</b></span></div><div class="of-grid">{cards}</div>{f'<p class="of-wait">자리가 나빠서 뺀 종목(먹을 폭이 잃을 폭보다 작음): {tight}</p>' if tight else ""}{f'<p class="of-wait">아직 사지 않고 기다리는 종목(지지선 도착, 반전 전): {wait}</p>' if wait else ""}</section>'''
 
 
 def paper_block(p: dict, money: dict | None = None) -> str:

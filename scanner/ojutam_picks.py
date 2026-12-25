@@ -1,4 +1,4 @@
-"""오주탐 거름망: 시장 신호등 → 튼튼한 종목 → 자기 지지선 도착 → 반전 확인. 그리고 같은 규칙의 모의 매매 장부.
+"""오주탐 거름망: 시장 신호등 → 튼튼한 종목 → 자기 지지선 도착 → 반전 확인 → 1:1 자리. 그리고 같은 규칙의 모의 매매 장부.
 
 실제 주문은 하지 않는다. 장부에는 날마다 고른 종목만 적고, 성적은 그때그때 일봉으로 처음부터 다시 계산한다.
 결과: outputs/ojutam/picks.json (화면용), history/ojutam_paper.json (고른 기록)
@@ -27,6 +27,13 @@ FEE = 0.0015         # 한 번 사거나 팔 때 드는 비용(수수료·세금
 MA = 20              # 이 평균선 아래로 마감하면 다음 날 시가에 판다
 GRACE = 3            # 산 날을 1일째로 셀 때, 3일째까지는 손절가만 본다
 MAX_HOLD = 60
+ROOM = 1.0           # 1:1 자리: 전고점까지 남은 폭이 손절까지 잃을 폭보다 작으면 사지 않는다
+HIGH_DAYS = 60       # 전고점 = 최근 60거래일 최고가
+
+
+def room(price: float, stop: float, high: float) -> float:
+    """먹을 폭 ÷ 잃을 폭. 1이면 1:1."""
+    return (high - price) / (price - stop) if price > stop else 0.0
 
 
 def fetch_bars(symbol: str, start: str, end: str) -> list:
@@ -86,6 +93,8 @@ def simulate(signals: dict, bars: dict, index: list, start: str) -> dict:
                 stop = s["stop"] * prev[4] / s["p"]  # 액면분할로 과거 가격이 바뀌어도 비율은 그대로다
                 money = min(cash, equity / SLOTS)
                 if stop >= row[1] or money <= 0:
+                    continue
+                if "hi" in s and room(row[1], stop, s["hi"] * prev[4] / s["p"]) < ROOM:  # 아침 시가가 높게 떠서 자리가 나빠지면 사지 않는다
                     continue
                 cash -= money
                 pos[s["c"]] = {"name": s["n"], "buy": row[1], "qty": money / (row[1] * (1 + FEE)), "stop": stop, "day": day, "held": 0, "last": row[1], "exit": ""}
@@ -155,17 +164,19 @@ def build() -> None:
 
     def item(code, z):
         row = table.loc[code]
+        high = max(r[2] for r in bars[code][-HIGH_DAYS:])
         return {"c": code, "n": info[code]["Name"], "m": info[code]["Market"], "p": row.price, "chg": row.chg, "ma": row.ma, "s": round(row.s, 3), **z,
-                "bars": [r[:5] for r in bars[code][-60:]]}
+                "hi": high, "rr": round(room(row.price, z["stop"], high), 3) if z.get("stop") else 0, "bars": [r[:5] for r in bars[code][-60:]]}
 
     open_ = lambda c: light[info[c]["Market"]]["color"] != "red"
     ranked = lambda d: sorted((item(c, z) for c, z in d.items()), key=lambda x: -x["s"])
-    picks = [x for x in ranked(found["hits"]) if open_(x["c"]) and x["stop"] < x["p"]]
-    paper["signals"][last] = [{k: x[k] for k in ("c", "n", "p", "stop", "s")} for x in picks]
+    ready = [x for x in ranked(found["hits"]) if open_(x["c"]) and x["stop"] < x["p"]]
+    picks = [x for x in ready if x["rr"] >= ROOM]
+    paper["signals"][last] = [{k: x[k] for k in ("c", "n", "p", "stop", "s", "hi")} for x in picks]
     result = simulate(paper["signals"], {c: bars[c] for c in traded | {x["c"] for x in picks}}, index["KOSPI"], paper["start"])
     PAPER.write_text(json.dumps(paper, ensure_ascii=False, indent=1), encoding="utf-8")
-    out = {"date": f"{last[:4]}-{last[4:6]}-{last[6:]}", "light": light, "picks": picks, "wait": [x for x in ranked(found["wait"]) if open_(x["c"])],
-           "steps": [len(table), len(strong), len(found["hits"]) + len(found["wait"]), len(picks)], "paper": result, "money": vote(paper["start"], last),
+    out = {"date": f"{last[:4]}-{last[4:6]}-{last[6:]}", "light": light, "picks": picks, "tight": [{k: x[k] for k in ("c", "n", "p", "stop", "hi", "rr")} for x in ready if x["rr"] < ROOM], "wait": [x for x in ranked(found["wait"]) if open_(x["c"])],
+           "steps": [len(table), len(strong), len(found["hits"]) + len(found["wait"]), len(ready), len(picks)], "paper": result, "money": vote(paper["start"], last),
            "days": [r[0] for r in index["KOSPI"][-90:]], "prices": {c: {"n": info[c]["Name"], "p": r.price, "m": round(r.ma, 1)} for c, r in table.iterrows()}}
     (OUT / "picks.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("OJUTAM picks", out["date"], out["steps"], [x["n"] for x in picks], {m: v["color"] for m, v in light.items()}, f"빈 종목 {empty}")
