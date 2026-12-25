@@ -137,14 +137,14 @@ def simulate(signals: dict, bars: dict, index: list, start: str, dip: bool = Fal
             "hold": [{"code": c, **{k: p[k] for k in ("name", "buy", "stop", "day", "last", "exit")}} for c, p in pos.items()], "curve": curve}
 
 
-def vote(start: str, end: str) -> dict | None:
+def vote(start: str, end: str, dip: list | None = None) -> dict | None:
     """이번 달 돈 나누기. 해외 자료를 못 받아도 거름망은 그대로 나오게 한다."""
     import ojutam_money
     try:
         begin = (datetime.strptime(start, "%Y%m%d") - timedelta(days=620)).strftime("%Y%m%d")
         index = [r for r in fetch_bars("KOSPI", begin, end) if r[0] <= end]
         funds = {k: [r for r in fetch_bars(code, start, end) if r[0] <= end] for k, (code, _) in ojutam_money.FUNDS.items()}
-        return ojutam_money.money(index, *ojutam_money.fetch_us(begin, end), funds, start)
+        return ojutam_money.money(index, *ojutam_money.fetch_us(begin, end), funds, start, dip)
     except Exception as e:
         print("OJUTAM money skipped:", e)
         return None
@@ -202,7 +202,7 @@ def build() -> None:
     fall["paper"] = simulate(paper["dip"]["signals"], {c: bars[c] for c in traded | {x["c"] for x in fall["list"]}}, index["KOSPI"], paper["dip"]["start"], dip=True)
     PAPER.write_text(json.dumps(paper, ensure_ascii=False, indent=1), encoding="utf-8")
     out = {"date": f"{last[:4]}-{last[4:6]}-{last[6:]}", "light": light, "picks": picks, "tight": [{k: x[k] for k in ("c", "n", "p", "stop", "hi", "rr")} for x in ready if x["rr"] < ROOM], "wait": [x for x in ranked(found["wait"]) if open_(x["c"])],
-           "steps": [len(table), len(strong), len(found["hits"]) + len(found["wait"]), len(ready), len(picks)], "paper": result, "dip": fall, "money": vote(paper["start"], last),
+           "steps": [len(table), len(strong), len(found["hits"]) + len(found["wait"]), len(ready), len(picks)], "paper": result, "dip": fall, "money": vote(paper["start"], last, fall["paper"]["curve"]),
            "days": [r[0] for r in index["KOSPI"][-90:]], "prices": {c: {"n": info[c]["Name"], "p": r.price, "m": round(r.ma, 1)} for c, r in table.iterrows()}}
     (OUT / "picks.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("OJUTAM picks", out["date"], out["steps"], [x["n"] for x in picks], {m: v["color"] for m, v in light.items()}, f"빈 종목 {empty}")

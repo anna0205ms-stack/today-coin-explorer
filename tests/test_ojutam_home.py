@@ -203,6 +203,9 @@ class ReleaseFooterTests(unittest.TestCase):
         self.assertIn("오늘 볼 코인 10개", cfg["entries"][0][2])
 
 
+flat = lambda closes: dict.fromkeys(closes, 100.0)
+
+
 class MoneyVoteTests(unittest.TestCase):
     def rows(self, k_step, u_step, n=330):
         import datetime as dt
@@ -214,7 +217,7 @@ class MoneyVoteTests(unittest.TestCase):
         import ojutam_money as om
         for steps, side in (((1.0, 1.001), "us"), ((1.001, 1.0), "kospi")):
             index, spx, fx, ds = self.rows(*steps, n=420)
-            w = om.plan(om.align(index, spx, fx))
+            w = om.plan(om.align(index, {"us": spx, "ndx": flat(spx)}, fx))
             last = w[max(w)]
             self.assertAlmostEqual(last[side], 0.6)
             self.assertAlmostEqual(last["cash"], 0)
@@ -224,34 +227,71 @@ class MoneyVoteTests(unittest.TestCase):
         import ojutam_money as om
         index, spx, fx, ds = self.rows(1.0, 1.001, n=420)
         spx = {d: v * (1.03 if i % 2 else 1) for i, (d, v) in enumerate(spx.items())}
-        w = om.plan(om.align(index, spx, fx))
+        w = om.plan(om.align(index, {"us": spx, "ndx": flat(spx)}, fx))
         last = w[max(w)]
         self.assertLess(last["us"], 0.3)
-        self.assertAlmostEqual(sum(last[k] for k in ("us", "kospi", "gold", "bond", "cash")), 1)
+        self.assertAlmostEqual(sum(last[k] for k in ("us", "ndx", "kospi", "gold", "bond", "cash")), 1)
 
     def test_ledger_buys_after_start_and_charges_cost(self):
         import ojutam_money as om
-        w = {"20260130": {"us": .6, "kospi": 0, "gold": .2, "bond": .2, "cash": 0}}
+        w = {"20260130": {"us": .6, "ndx": 0, "kospi": 0, "gold": .2, "bond": .2, "cash": 0}}
         days = ["20260202", "20260203", "20260204"]
         flat = [[d, 0, 0, 0, 100.0] for d in days]
         up = [[d, 0, 0, 0, p] for d, p in zip(days, (50.0, 100.0, 110.0))]
-        curve = om.ledger(w, {"us": up, "kospi": flat, "gold": flat, "bond": flat}, days, "20260202")
+        curve = om.ledger(w, {"us": up, "ndx": flat, "kospi": flat, "gold": flat, "bond": flat}, days, "20260202")
         self.assertEqual([c[0] for c in curve], days)
         self.assertAlmostEqual(curve[1][1], 1 - om.COST)  # 시작 전에 오른 것은 세지 않는다
         self.assertAlmostEqual(curve[2][1], 1 - om.COST + .06)
 
     def test_us_close_of_the_same_day_is_not_used(self):
         import ojutam_money as om
-        rows = om.align([["20260105", 0, 0, 0, 50.0, 0]], {"20260102": 10.0, "20260105": 99.0}, {"20260105": 2.0})
-        self.assertEqual(rows, [["20260105", 50.0, 20.0]])
+        rows = om.align([["20260105", 0, 0, 0, 50.0, 0]], {"us": {"20260102": 10.0, "20260105": 99.0}, "ndx": {"20260102": 5.0}}, {"20260105": 2.0})
+        self.assertEqual(rows, [["20260105", 50.0, 20.0, 10.0]])
 
     def test_block_shows_split_and_warning(self):
         import ojutam_money as om
-        text = om.money_block({"date": "20261130", "swing": 39.0, "parts": {"us": 17, "kospi": 6, "gold": 20, "bond": 20, "cash": 37}, "ret": 0, "votes": [{"m": m, "win": "us" if m < 12 else "kospi"} for m in (3, 6, 9, 12)]})
-        self.assertIn("17% · 170만 원", text)
-        self.assertIn("미국 3표, 코스피 1표", text)
+        text = om.money_block({"date": "20261130", "swing": 39.0, "parts": {"us": 11, "ndx": 6, "kospi": 6, "gold": 20, "bond": 20, "cash": 37}, "ret": 0, "votes": [{"m": m, "win": "us" if m < 9 else "ndx" if m < 12 else "kospi"} for m in (3, 6, 9, 12)]})
+        self.assertIn("11% · 110만 원", text)
+        self.assertIn("코스피 1표 · 미국 S&P500 2표 · 나스닥100 1표", text)
         self.assertIn("보장하지 않아요", text)
-        self.assertEqual(text.count("<output"), 5)
+        self.assertEqual(text.count("<output"), 6)
+
+    def test_nasdaq_wins_when_it_rises_most(self):
+        import ojutam_money as om
+        index, spx, fx, ds = self.rows(1.0, 1.0005, n=420)
+        w = om.plan(om.align(index, {"us": spx, "ndx": {d: 100 * 1.001 ** i for i, d in enumerate(ds)}}, fx))
+        self.assertAlmostEqual(w[max(w)]["ndx"], 0.6)
+
+    def test_together_moves_a_fifth_only_while_the_dip_book_moves(self):
+        import ojutam_money as om
+        days = ["a", "b", "c", "d"]
+        got = om.together(list(zip(days, (1.0, 1.1, 1.1, 1.1))), list(zip(days, (100, 100, 110, 110))))
+        cost = om.DIP * om.COST / 2
+        self.assertAlmostEqual(got, 1.1 * (1 + .1 * om.DIP - cost) * (1 - cost))
+
+
+class UsPageTests(unittest.TestCase):
+    def test_trend_says_above_or_below_the_200_day_line(self):
+        import ojutam_filter_ui as ui
+        frame = lambda last: {"us100": {"D": {"rows": [{"close": 100}] * 219 + [{"close": last}]}}}
+        self.assertIn("위 · 오르는 흐름", ui.trend(frame(120))["us100"])
+        self.assertIn("아래 · 서두르지 않는", ui.trend(frame(80))["us100"])
+        self.assertEqual(ui.trend({}), {})
+
+    def test_chart_goes_first_and_running_twice_changes_nothing(self):
+        import ojutam_filter_ui as ui
+        page = '<main><p>x</p><section class="cockpit oh-chart"><article><h2>a</h2><div class="sub">b</div><section class="index-chart"><div id="us100Chart"></div></section><section class="index-chart"><div id="dxyChart"></div></section><p class="sub market-help">h</p></article></section></main>'
+        once = ui.chart_first(page, {"us100": "마크"})
+        self.assertLess(once.index("us100Chart"), once.index("<p>x</p>"))
+        self.assertEqual(once.count("마크"), 1)
+        self.assertEqual(ui.chart_first(once, {"us100": "마크"}).count("마크"), 1)
+
+    def test_us_block_shows_share_and_works_without_money(self):
+        import ojutam_filter_ui as ui
+        text = ui.us_block({"parts": {"us": 11, "ndx": 5}})
+        self.assertIn("미국 몫 16%", text)
+        self.assertIn("나스닥100에 50만 원", text)
+        self.assertNotIn("미국 몫", ui.us_block(None))
 
 
 UPBIT_ROW = {"종목명": "칼데라", "코드": "KRW-ERA", "점수": 5.5, "위치분류": "매수존·확인대기", "실전진입판정": "관망", "현재가": 63.3,

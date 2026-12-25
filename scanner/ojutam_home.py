@@ -214,17 +214,18 @@ def card(row: dict, data: dict, prev: dict | None, us: bool, names: dict) -> str
 <div class="oh-act"><button type="button" data-home-star="{esc(code)}" data-snap="{star_snapshot(row, data)}" aria-pressed="false">☆ 추적하기</button><button type="button" class="buy" {buy}>샀어요</button><a href="https://www.tradingview.com/chart/?symbol={symbol}" target="_blank" rel="noopener">트레이딩뷰</a></div></div></details>'''
 
 
-def five_block(best: dict, data: dict, change: dict | None, us: bool, names: dict) -> str:
+def five_block(best: dict, data: dict, change: dict | None, us: bool, names: dict, perf: dict | None = None) -> str:
     prev = change["prev"] if change else None
     def ranked(key):
         rows = [r for r in best.values() if r.get(key) is not None]
         return sorted(rows, key=lambda r: (-r[key], -r["score"], r["code"]))[:SHOW_N]
     cards = lambda key: "".join(card(r, data, prev, us, names) for r in ranked(key)) or '<p class="oh-empty">오늘은 조건에 맞는 종목이 없어요.</p>'
+    lost = f'<p><b class="dn">지금까지는 따라 샀으면 손해였어요.</b> {perf["days"]}일치 기록에서 {HORIZON}거래일 뒤 평균 {signed(perf["old"])}. 구경용으로만 보세요.</p>' if perf and perf["days"] and perf["old"] < 0 else ""
     def tie(key):
         rows = sorted((r for r in best.values() if r.get(key) is not None), key=lambda r: (-r[key], -r["score"], r["code"]))
         extra = sum(1 for r in rows[SHOW_N:] if rows[SHOW_N - 1][key] == r[key]) if len(rows) > SHOW_N else 0
         return f'<p class="oh-more">{SHOW_N}위와 같은 점수인 종목이 {extra}개 더 있어요. <a href="scan.html">전체 후보에서 보기</a></p>' if extra else ""
-    return f'''<section class="oh-five"><div class="oh-head"><div><h2>오늘 볼 {SHOW_N}개</h2><p>점수가 높은 순서예요. 줄을 누르면 차트와 계획이 펼쳐져요. 매수 신호가 아니에요.</p></div><div class="oh-switch" role="group" aria-label="점수 기준"><button type="button" data-home-list="old" aria-pressed="true">기존 점수</button><button type="button" data-home-list="new" aria-pressed="false">실험 점수</button></div></div><div class="oh-grid" data-list="old">{cards("score")}</div><div class="oh-grid" data-list="new" hidden>{cards("trial_score")}</div><div data-list="old">{tie("score")}</div><div data-list="new" hidden>{tie("trial_score")}</div></section>'''
+    return f'''<section class="oh-five"><div class="oh-head"><div><h2>오늘 볼 {SHOW_N}개</h2><p>점수가 높은 순서예요. 줄을 누르면 차트와 계획이 펼쳐져요. 매수 신호가 아니에요.</p>{lost}</div><div class="oh-switch" role="group" aria-label="점수 기준"><button type="button" data-home-list="old" aria-pressed="true">기존 점수</button><button type="button" data-home-list="new" aria-pressed="false">실험 점수</button></div></div><div class="oh-grid" data-list="old">{cards("score")}</div><div class="oh-grid" data-list="new" hidden>{cards("trial_score")}</div><div data-list="old">{tie("score")}</div><div data-list="new" hidden>{tie("trial_score")}</div></section>'''
 
 
 def change_block(change: dict | None) -> str:
@@ -298,7 +299,7 @@ root.addEventListener('click',e=>{const star=e.target.closest('[data-home-star]'
 HOLD_JS = "<script>" + (Path(__file__).parent / "ojutam_home_hold.js").read_text(encoding="utf-8") + "</script>"
 
 
-def home_html(data: dict, frames: dict, signals: dict, market: str, names: dict, picks: dict | None = None) -> str:
+def home_html(data: dict, frames: dict, signals: dict, market: str, names: dict, picks: dict | None = None, split: dict | None = None) -> str:
     us = market == "us"
     best = best_by_code(data["candidates"])
     change = changes(signals, data["market_date"])
@@ -308,7 +309,7 @@ def home_html(data: dict, frames: dict, signals: dict, market: str, names: dict,
         prices.update(picks["prices"])
     days = f' data-days="{",".join(picks["days"])}"' if picks else ""
     attrs = f'data-day="{esc(data["market_date"])}" data-prices="{esc(json.dumps(prices, ensure_ascii=False, separators=(",", ":")))}"{days}'
-    return f'''{START}{CSS}<div class="oh" {attrs}><div class="oh-main">{market_block(data, frames, MARKETS[market]["indices"], market)}<section id="oh-hold" class="oh-hold" hidden></section>{ojutam_money.money_block(picks["money"]) if picks and picks.get("money") else ""}{filter_ui.dip_block(picks["dip"]) if picks and picks.get("dip") else ""}{filter_ui.picks_block(picks) if picks else ""}{five_block(best, data, change, us, names)}</div><aside class="oh-side">{filter_ui.paper_block(picks["paper"], picks.get("money")) if picks else ""}{change_block(change)}{score_block(performance(signals, market))}<div><a class="oh-cta" href="scan.html">전체 후보 {len(best)}종목 보기</a><a class="oh-tv" href="tv_watchlist.txt" download="ojutam_{market}_{data["market_date"]}.txt">진입 검토 {len(entries)}종목 트레이딩뷰 목록 받기</a></div><p class="oh-foot">차트 모양을 골라주는 탐색 도구예요. 매수·매도 추천이 아니며 투자 판단과 책임은 본인에게 있어요.</p></aside></div>{JS}{HOLD_JS}{END}'''
+    return f'''{START}{CSS}<div class="oh" {attrs}><div class="oh-main">{market_block(data, frames, MARKETS[market]["indices"], market)}<section id="oh-hold" class="oh-hold" hidden></section>{ojutam_money.money_block(picks["money"]) if picks and picks.get("money") else ""}{filter_ui.dip_block(picks["dip"]) if picks and picks.get("dip") else ""}{filter_ui.picks_block(picks) if picks else ""}{filter_ui.us_block(split) if us else ""}{five_block(best, data, change, us, names, performance(signals, market))}</div><aside class="oh-side">{filter_ui.paper_block(picks["paper"], picks.get("money")) if picks else ""}{change_block(change)}{score_block(performance(signals, market))}<div><a class="oh-cta" href="scan.html">전체 후보 {len(best)}종목 보기</a><a class="oh-tv" href="tv_watchlist.txt" download="ojutam_{market}_{data["market_date"]}.txt">진입 검토 {len(entries)}종목 트레이딩뷰 목록 받기</a></div><p class="oh-foot">차트 모양을 골라주는 탐색 도구예요. 매수·매도 추천이 아니며 투자 판단과 책임은 본인에게 있어요.</p></aside></div>{JS}{HOLD_JS}{END}'''
 
 
 def place(text: str, block: str) -> str:
@@ -350,12 +351,15 @@ def build(market: str) -> None:
     page = folder / "index.html"
     frames = load(folder / "index_timeframes.json", {})
     picks = load(folder / "picks.json", None) if market == "kr" else None
+    split = (load(OUT / "picks.json", {}) or {}).get("money") if market == "us" else None  # 한 달에 한 번 바뀌는 값이라 국장 것을 그대로 쓴다
     if picks and picks["date"] != data["market_date"]:  # 거름망이 오늘 것이 아니면 보여주지 않는다
         print("OJUTAM picks skipped: 날짜가 다름", picks["date"], data["market_date"])
         picks = None
-    text = place(page.read_text(encoding="utf-8"), home_html(data, frames, signals, market, names, picks))
+    text = place(page.read_text(encoding="utf-8"), home_html(data, frames, signals, market, names, picks, split))
+    if market == "us":
+        text = filter_ui.chart_first(text, filter_ui.trend(frames), "나스닥100이 오르는 흐름인지 먼저 보세요.")
     if picks:
-        text = filter_ui.chart_first(text, picks)
+        text = filter_ui.chart_first(text, filter_ui.lights(picks))
         (folder / "index_timeframes.json").write_text(json.dumps(filter_ui.box_levels(frames, picks), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     page.write_text(text, encoding="utf-8")
     (folder / "tv_watchlist.txt").write_text(tv_watchlist(best, market == "us"), encoding="utf-8")
