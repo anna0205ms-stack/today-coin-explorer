@@ -1,0 +1,23 @@
+(()=>{const box=document.getElementById('ojCalc');if(!box)return;const $=i=>document.getElementById(i),us=box.dataset.us==='1',warn=box.dataset.warn?box.dataset.warn+' ':'',K=us?'ojutamCalcUS':'ojutamCalc';
+const P=$('ojPick'),M=$('ojMoney'),R=$('ojRisk'),E=$('ojEntry'),S=$('ojStop'),A=$('ojAmount'),W=$('ojWhy'),plans=[...document.querySelectorAll('[data-calc]')];
+const num=s=>{const t=String(s).replace(/[,\s]/g,'');return /^\d*\.?\d+$|^\d+\.$/.test(t)?+t:NaN};
+const cash=x=>us?'$'+Math.round(x).toLocaleString('en-US'):x>=1e4?Math.round(x/1e4).toLocaleString('en-US')+'만원':Math.round(x).toLocaleString('en-US')+'원';
+let save={};try{save=JSON.parse(localStorage.getItem(K))||{}}catch{}
+plans.forEach((b,i)=>P.add(new Option(b.dataset.name+' ('+b.dataset.calc+') · '+b.dataset.kind,i)));
+const say=(a,w)=>{A.textContent=a;W.textContent=w};
+const run=()=>{const b=P.value===''?null:plans[P.value],T=num(M.value),r=num(R.value),e=num(E.value),s=num(S.value);
+if(!(T>0)||!(r>0)||!(e>0)||!(s>0))return say('빈칸을 채워 주세요','숫자만 넣으면 돼요.');
+if(r>100)return say('비율을 확인해 주세요','100%보다 클 수 없어요.');
+if(s>=e)return say('가격을 확인해 주세요','틀린 가격은 살 가격보다 낮아야 해요.');
+const full=T*r/100/((e-s)/e),n=Math.floor(Math.min(full,T)/e+1e-9),lose=n*(e-s);
+if(!n)return say('1주도 사지 않아요','1주만 사도 정한 돈보다 더 잃을 수 있거나, 가진 돈보다 비싸요.');
+const plan=n.toLocaleString('en-US')+'주, 약 '+cash(n*e),risk='틀린 가격에 팔면 약 '+cash(lose)+'을 잃어요.'+(full>T?' 계산상 더 살 수 있지만 가진 돈까지만이에요.':'');
+if(b&&b.dataset.kind==='구경용')return say('지금은 0원','구경용 목록이라 사라는 신호가 아니에요. '+warn+'그래도 산다면 '+plan+'까지예요. '+risk);
+say(plan,risk+' '+(b?'연습용 규칙이라 모의 매매로 먼저 확인하세요.':warn))};
+const keep=()=>{save={money:M.value,risk:R.value};try{localStorage.setItem(K,JSON.stringify(save))}catch{}};
+const load=()=>{const b=P.value===''?null:plans[P.value];E.value=b?(+b.dataset.entry).toLocaleString('en-US'):'';S.value=b?(+b.dataset.stop).toLocaleString('en-US'):'';run()};
+M.value=save.money||(us?'10,000':'10,000,000');R.value=save.risk||'1';
+P.addEventListener('change',load);[M,R].forEach(x=>x.addEventListener('input',()=>{keep();run()}));[E,S].forEach(x=>x.addEventListener('input',run));
+M.addEventListener('blur',()=>{const v=num(M.value);if(v>0){M.value=v.toLocaleString('en-US');keep()}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-calc]');if(!b)return;P.value=String(plans.indexOf(b));load();box.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'})});
+if(plans.length)P.value='0';load()})();

@@ -223,7 +223,7 @@ def card(row: dict, data: dict, prev: dict | None, us: bool, names: dict) -> str
 {spark(row)}<p>{esc(row["reason"])}</p>
 <dl><div><dt>손절</dt><dd class="dn">{money(plan.get("stop"), us)}</dd></div><div><dt>1차 목표</dt><dd class="up">{money(plan.get("target1"), us)}</dd></div><div><dt>손익비</dt><dd>{"-" if rr is None else f"{rr:.2f}R"}</dd></div></dl>
 <div class="oh-sc"><div><small>모양 점수</small><b>{row["score"]}</b></div>{was}</div>
-<div class="oh-act"><button type="button" data-home-star="{esc(code)}" data-snap="{star_snapshot(row, data)}" aria-pressed="false">☆ 추적하기</button><button type="button" class="buy" {buy}>샀어요</button><a href="https://www.tradingview.com/chart/?symbol={symbol}" target="_blank" rel="noopener">트레이딩뷰</a></div></div></details>'''
+<div class="oh-act">{filter_ui.calc_button(row["name"], code, num(plan.get("current")), num(plan.get("stop")), "구경용")}<button type="button" data-home-star="{esc(code)}" data-snap="{star_snapshot(row, data)}" aria-pressed="false">☆ 추적하기</button><button type="button" class="buy" {buy}>샀어요</button><a href="https://www.tradingview.com/chart/?symbol={symbol}" target="_blank" rel="noopener">트레이딩뷰</a></div></div></details>'''
 
 
 def five_block(best: dict, data: dict, change: dict | None, us: bool, names: dict, perf: dict | None = None) -> str:
@@ -264,7 +264,7 @@ def score_block(perf: dict, market: str = "kr", names: dict | None = None) -> st
         now = f'<p class="oh-note">{HORIZON}거래일이 지난 기록이 생기면 여기에 성적이 나와요.</p>'
     past = TYPE_PAST[market]
     rows = "".join(f'<tr><td><b>{k}</b> {esc((names or {}).get(k, ""))}</td><td class="{"up" if r > 0 else "dn" if r < 0 else ""}">{signed(r)}</td><td>{w}%</td></tr>' for k, (r, w, _) in past["types"].items())
-    return f'''<section class="oh-perf"><h2>이 스캐너, 얼마나 맞았나</h2>{now}<h3>모양마다 과거 성적</h3><p class="oh-note">{past["from"]}</p><table class="oh-types"><tr><th>다음 날 사서 10일 뒤</th><th>평균</th><th>오른 비율</th></tr>{rows}<tr class="all"><td>아무거나 샀을 때</td><td>{signed(past["base"])}</td><td></td></tr></table><p class="oh-note">{past["note"]} 그래서 A~G는 사라는 뜻이 아니라 모양 이름표예요. G는 사례가 적어요.</p><p class="oh-note">수수료·세금 제외. 과거 성적이 앞으로의 수익을 보장하지 않아요.</p></section>'''
+    return f'''<section class="oh-perf"><h2>신호 성적표</h2>{now}<h3>모양마다 과거 성적</h3><p class="oh-note">{past["from"]}</p><table class="oh-types"><tr><th>다음 날 사서 10일 뒤</th><th>평균</th><th>오른 비율</th></tr>{rows}<tr class="all"><td>아무거나 샀을 때</td><td>{signed(past["base"])}</td><td></td></tr></table><p class="oh-note">{past["note"]} 그래서 A~G는 사라는 뜻이 아니라 모양 이름표예요. G는 사례가 적어요.</p><p class="oh-note">수수료·세금 제외. 과거 성적이 앞으로의 수익을 보장하지 않아요.</p></section>'''
 
 
 CSS = """<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><style id="ojutam-home-style">
@@ -317,7 +317,7 @@ def home_html(data: dict, frames: dict, signals: dict, market: str, names: dict,
         prices.update(picks["prices"])
     days = f' data-days="{",".join(picks["days"])}"' if picks else ""
     attrs = f'data-day="{esc(data["market_date"])}" data-prices="{esc(json.dumps(prices, ensure_ascii=False, separators=(",", ":")))}"{days}'
-    return f'''{START}{CSS}<div class="oh" {attrs}><div class="oh-main">{market_block(data, frames, MARKETS[market]["indices"], market)}<section id="oh-hold" class="oh-hold" hidden></section>{ojutam_money.money_block(picks["money"]) if picks and picks.get("money") else ""}{filter_ui.dip_block(picks["dip"]) if picks and picks.get("dip") else ""}{filter_ui.picks_block(picks) if picks else ""}{filter_ui.us_block(split) if us else ""}{five_block(best, data, change, us, names, performance(signals, market))}</div><aside class="oh-side">{filter_ui.paper_block(picks["paper"], picks.get("money")) if picks else ""}{change_block(change)}{score_block(performance(signals, market), market, names)}<div><a class="oh-cta" href="scan.html">전체 후보 {len(best)}종목 보기</a><a class="oh-tv" href="tv_watchlist.txt" download="ojutam_{market}_{data["market_date"]}.txt">진입 검토 {len(entries)}종목 트레이딩뷰 목록 받기</a></div><p class="oh-foot">차트 모양을 골라주는 탐색 도구예요. 매수·매도 추천이 아니며 투자 판단과 책임은 본인에게 있어요.</p></aside></div>{JS}{HOLD_JS}{END}'''
+    return f'''{START}{CSS}<div class="oh" {attrs}><div class="oh-main">{market_block(data, frames, MARKETS[market]["indices"], market)}<section id="oh-hold" class="oh-hold" hidden></section>{ojutam_money.money_block(picks["money"]) if picks and picks.get("money") else ""}{filter_ui.dip_block(picks["dip"]) if picks and picks.get("dip") else ""}{filter_ui.picks_block(picks) if picks else ""}{filter_ui.us_block(split) if us else ""}{five_block(best, data, change, us, names, performance(signals, market))}{filter_ui.calc_block(us, picks["light"] if picks else None)}</div><aside class="oh-side">{filter_ui.paper_block(picks["paper"], picks.get("money")) if picks else ""}{change_block(change)}{score_block(performance(signals, market), market, names)}<div><a class="oh-cta" href="scan.html">전체 후보 {len(best)}종목 보기</a><a class="oh-tv" href="tv_watchlist.txt" download="ojutam_{market}_{data["market_date"]}.txt">진입 검토 {len(entries)}종목 트레이딩뷰 목록 받기</a></div><p class="oh-foot">차트 모양을 골라주는 탐색 도구예요. 매수·매도 추천이 아니며 투자 판단과 책임은 본인에게 있어요.</p></aside></div>{JS}{HOLD_JS}{END}'''
 
 
 def place(text: str, block: str) -> str:
@@ -367,7 +367,7 @@ def build(market: str) -> None:
     if market == "us":
         text = filter_ui.chart_first(text, filter_ui.trend(frames), "나스닥100이 오르는 흐름인지 먼저 보세요.")
     if picks:
-        text = filter_ui.chart_first(text, filter_ui.lights(picks))
+        text = filter_ui.chart_first(text, filter_ui.lights(picks, frames))
         (folder / "index_timeframes.json").write_text(json.dumps(filter_ui.box_levels(frames, picks), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     page.write_text(text, encoding="utf-8")
     (folder / "tv_watchlist.txt").write_text(tv_watchlist(best, market == "us"), encoding="utf-8")

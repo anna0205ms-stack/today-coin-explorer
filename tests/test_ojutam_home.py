@@ -308,8 +308,11 @@ class UsPageTests(unittest.TestCase):
     def test_trend_says_above_or_below_the_200_day_line(self):
         import ojutam_filter_ui as ui
         frame = lambda last: {"us100": {"D": {"rows": [{"close": 100}] * 219 + [{"close": last}]}}}
-        self.assertIn("위 · 오르는 흐름", ui.trend(frame(120))["us100"])
-        self.assertIn("아래 · 서두르지 않는", ui.trend(frame(80))["us100"])
+        up, down = ui.trend(frame(120))["us100"], ui.trend(frame(80))["us100"]
+        for words in ("오르는 흐름", "19.9% 위예요", 'class="green on"'):
+            self.assertIn(words, up)
+        for words in ("서두르지 않는 자리", "아래예요", 'class="yellow on"'):
+            self.assertIn(words, down)
         self.assertEqual(ui.trend({}), {})
 
     def test_chart_goes_first_and_running_twice_changes_nothing(self):
@@ -319,6 +322,26 @@ class UsPageTests(unittest.TestCase):
         self.assertLess(once.index("us100Chart"), once.index("<p>x</p>"))
         self.assertEqual(once.count("마크"), 1)
         self.assertEqual(ui.chart_first(once, {"us100": "마크"}).count("마크"), 1)
+
+    def test_kr_lights_show_lamp_and_levels_and_wrap_the_chart(self):
+        import ojutam_filter_ui as ui
+        light = {"KOSPI": {"code": "NORMAL", "color": "green", "box": {"bottom": 1000, "top": 2000, "pos": .1}}, "KOSDAQ": {"code": "NONE", "color": "yellow", "box": None}}
+        got = ui.lights({"light": light})
+        for words in ("코스피 신호등", 'class="green on"', "1,150 아래", "1,700 위", "left:10%"):
+            self.assertIn(words, got["kospi"])
+        self.assertIn("판단 보류", got["kosdaq"])
+        self.assertNotIn("gd-bar", got["kosdaq"])
+        page = '<main><section class="cockpit oh-chart"><section class="index-chart"><div id="kospiChart"></div></section><section class="index-chart"><div id="kosdaqChart"></div></section><p class="sub market-help">h</p></section></main>'
+        once = ui.chart_first(page, got)
+        self.assertEqual(once.count("<div"), once.count("</div>"))
+        self.assertEqual(ui.chart_first(once, got), once)
+
+    def test_calculator_warns_when_a_market_is_red(self):
+        import ojutam_filter_ui as ui
+        light = {"KOSPI": {"color": "green"}, "KOSDAQ": {"color": "red"}}
+        self.assertIn('data-warn="코스닥 신호등이 빨간불', ui.calc_block(False, light))
+        self.assertIn('data-warn=""', ui.calc_block(True))
+        self.assertEqual(ui.calc_button("a", "1", "", "5", "연습용"), "")
 
     def test_us_block_shows_share_and_works_without_money(self):
         import ojutam_filter_ui as ui
