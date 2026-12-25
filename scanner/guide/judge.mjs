@@ -1,0 +1,93 @@
+// 길라잡이 판정과 성적표 계산. 자료를 받거나 파일을 쓰지 않는다. 봉은 모두 마감 봉 {t(시작, ms),o,h,l,c,v}.
+import { analyze, RULES } from './engine.mjs';
+import { entries } from './entry.mjs';
+import { centerState } from './center.mjs';
+
+export const DAY = 864e5, H4 = 144e5;
+export const SET = { days: 400, h4Look: 300, freshDay: 3, freshH4: 18, chase: 0.5, buyMax: 0.35, stopPad: 0.5, holdDays: 20, afterDays: 10, fee: 0.002 };
+export const BLOCK = ['CLEAR', 'TRIM', 'RISK'];
+
+// 비트코인 자리 → 신호등. pos 는 비트코인이 박스 어디에 있는지.
+export function lightOf(state) {
+  const low = state.code === 'NORMAL' && state.boxes.some(b => b.pos <= RULES.buy);
+  return {
+    CLEAR: { color: 'red', title: '대부분 정리할 자리', text: '비트코인이 박스 맨 위예요. 알트가 오르고 있어도 새로 사지 않고, 가진 것은 대부분 정리해요.' },
+    TRIM: { color: 'red', title: '나눠서 정리할 자리', text: '비트코인이 매도존에 왔어요. 새로 사지 않고, 가진 알트는 나눠서 팔아요.' },
+    RISK: { color: 'red', title: '새로 사지 않기', text: '비트코인 박스가 아래로 깨졌어요. 알트의 반등도 믿지 않아요.' },
+    BREAK: { color: 'yellow', title: '쫓아 사지 않기', text: '비트코인이 박스 위로 나갔어요. 내려왔을 때 그 가격을 지키는지 먼저 봐요.' },
+    NONE: { color: 'yellow', title: '판단 보류', text: '비트코인에 뚜렷한 박스가 없어요. 새로 사는 것은 서두르지 않아요.' },
+    NORMAL: low ? { color: 'green', title: '살 자리를 찾는 때', text: '비트코인이 매수존에 있어요. 매수존에서 반전 캔들이 확인된 코인만 골라요.' }
+      : { color: 'green', title: '코인별로 보기', text: '비트코인이 매도존이 아니에요. 코인마다 자기 박스의 자리를 따라요.' },
+  }[state.code];
+}
+
+// 화면과 계산에 쓸 박스 하나를 고른다. 매도존에 닿은 박스가 먼저, 다음은 매수존, 다음은 큰 박스.
+const pick = s => s.hot ?? s.boxes.find(b => b.pos <= RULES.buy) ?? s.boxes[0] ?? null;
+
+// 박스 하단에서 나온, 아직 살아 있고 가격이 멀리 가지 않은 매수 타점
+export function liveBuy(bars, r, box, price, fresh, name) {
+  const top = box.bottom + (box.top - box.bottom) * RULES.buy;
+  const e = entries(bars, r.atr, r.sw).list.filter(x => x.s === 1 && x.state === '진행 중' && bars.length - 1 - x.i <= fresh).at(-1);
+  if (!e || e.level > top || e.stop >= price || price > e.entry + SET.chase * e.risk) return null;
+  return { tf: name, t: e.t, entry: e.entry, stop: e.stop, tags: e.tags, kind: e.kind };
+}
+
+export function judge(day, h4, btcCode, tools) {
+  if (day.length < 60 || !h4.length) return { verdict: 'none', why: '상장한 지 얼마 안 돼 봉이 부족해요', price: h4.at(-1)?.c ?? day.at(-1)?.c ?? null };
+  const price = h4.at(-1).c, r = analyze(day), s = centerState(r, price), box = pick(s), base = { price, trend: s.trend, code: s.code };
+  if (!box) {
+    const old = (s.code === 'BREAK' ? s.over : s.under).at(-1);
+    if (s.code === 'NONE') { // 확인된 박스가 없으면 최근 60일의 저점과 고점을 참고로만 보여준다. 신호는 내지 않는다.
+      const w = [...day.slice(-60), h4.at(-1)], bottom = Math.min(...w.map(x => x.l)), top = Math.max(...w.map(x => x.h)), span = top - bottom;
+      return { ...base, verdict: 'none', box: { kind: '최근 60일', bottom, top, ref: true }, pos: (price - bottom) / span, buy: bottom + span * RULES.buy, sell: bottom + span * RULES.sell, why: '확인된 박스가 아직 없어요. 최근 60일의 저점과 고점을 참고로만 보여줘요' };
+    }
+    const back = price >= old.bottom && price <= old.top;
+    return { ...base, verdict: s.code === 'BREAK' ? 'break' : 'risk', box: { kind: old.kind, bottom: old.bottom, top: old.top, ended: true },
+      why: back ? (s.code === 'BREAK' ? '박스 위로 나갔다가 다시 안으로 내려왔어요. 가짜 돌파일 수 있어 새 박스를 기다려요' : '박스 아래로 깨졌다가 다시 안으로 올라왔어요. 새 박스가 만들어지는지 기다려요')
+        : s.code === 'BREAK' ? '박스 위로 나갔어요. 쫓아 사지 않고, 내려와서 예전 고점을 지키는지 봐요' : '박스 아래로 깨졌어요. 반등해도 예전 저점 위로 돌아오기 전에는 안 사요' };
+  }
+  const span = box.top - box.bottom, buy = box.bottom + span * RULES.buy, bad = box.bottom - SET.stopPad * r.atr;
+  const out = { ...base, box: { kind: box.kind, bottom: box.bottom, top: box.top }, pos: box.pos, buy, sell: box.sell, bad };
+  if (s.hot) return { ...out, verdict: 'sell', deep: box.pos >= RULES.deepSell, why: box.pos >= RULES.deepSell ? '박스 맨 위예요. 가진 것은 대부분 정리할 자리예요' : '매도존에 왔어요. 가진 것은 나눠서 팔 자리예요' };
+  const hit = box.pos <= SET.buyMax ? tools.h4(box, price) ?? liveBuy(day, tools.day(r), box, price, SET.freshDay, '일봉') : null;
+  if (hit) {
+    const sig = { ...out, bad: hit.stop, signal: hit };
+    return BLOCK.includes(btcCode) ? { ...sig, verdict: 'held', why: '살 자리 모양은 나왔지만, 비트코인 신호등이 빨간불이라 보류해요' }
+      : { ...sig, verdict: 'buy', why: `매수존에서 ${hit.tf} 반전 캔들이 나오고 다음 봉이 확인했어요` };
+  }
+  if (box.pos <= RULES.buy) return { ...out, verdict: 'wait', why: '매수존에 내려왔어요. 반전 캔들이 나올 때까지 기다려요' };
+  return { ...out, verdict: 'mid', why: '박스 중간이에요. 매수존까지 내려오기를 기다려요' };
+}
+
+// 성적표 기록 하나를 만든다. 같은 코인의 같은 신호는 앞 기록이 끝나야 다시 적는다.
+export function record(rows, key, x, before, t) {
+  const kind = { buy: 'buy', held: 'held', sell: 'sell' }[x.verdict];
+  if (!kind || before === x.verdict || rows.some(r => r.key === key && r.kind === kind && !r.done)) return null;
+  const row = { key, kind, t, px: x.price, trend: x.trend, ...(kind === 'sell' ? {} : { stop: x.bad, target: x.sell }), done: null };
+  rows.push(row); return row;
+}
+
+// 신호가 난 시각부터 새로 시작한 4시간봉만으로 결과를 매긴다. 한 봉에서 둘 다 닿으면 나쁜 쪽으로 센다.
+export function settle(row, h4) {
+  const after = h4.filter(x => x.t >= row.t);
+  if (row.kind === 'sell') {
+    const x = after.find(k => k.t + H4 >= row.t + SET.afterDays * DAY); if (!x) return row;
+    return { ...row, done: { t: x.t + H4, ret: x.c / row.px - 1, how: `${SET.afterDays}일 뒤` } };
+  }
+  for (const x of after) {
+    const end = (px, how) => ({ ...row, done: { t: x.t + H4, ret: px / row.px - 1 - SET.fee, how } });
+    if (x.l <= row.stop) return end(Math.min(x.o, row.stop), '틀린 가격 닿음');
+    if (x.h >= row.target) return end(Math.max(x.o, row.target), '매도점 닿음');
+    if (x.t + H4 >= row.t + SET.holdDays * DAY) return end(x.c, `${SET.holdDays}일 지남`);
+  }
+  return row;
+}
+
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+export function score(rows) {
+  const by = k => rows.filter(r => r.kind === k), one = k => {
+    const a = by(k), d = a.filter(r => r.done), v = d.map(r => r.done.ret), good = v.filter(x => k === 'sell' ? x < 0 : x > 0).length;
+    return { total: a.length, done: d.length, good, avg: avg(v), best: v.length ? Math.max(...v) : null, worst: v.length ? Math.min(...v) : null };
+  };
+  return { buy: one('buy'), held: one('held'), sell: one('sell') };
+}

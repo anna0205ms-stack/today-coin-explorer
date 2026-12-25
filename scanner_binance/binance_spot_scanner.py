@@ -23,6 +23,7 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from scanner import guide_home  # noqa: E402
 OUT = ROOT / "outputs" / "binance"
 HISTORY_DIR = ROOT / "history" / "binance"
 LATEST = OUT / "latest.json"
@@ -709,6 +710,15 @@ def btc_regime(btc_daily: list[dict], btc4: list[dict], universe: list[dict]) ->
     }
 
 
+def center_lock(regime: dict, gate) -> dict:
+    """오코탐 길라잡이의 비트코인 신호등이 빨간불이면 새로 사는 상태를 만들지 않는다."""
+    if not gate:
+        return regime
+    code, reason = gate
+    return {**regime, "alt_entry_limit_pct": 0, "center_gate": {"code": code, "reason": reason}, "reasons": [reason, *regime["reasons"]],
+            "gates": {k: {"code": code, "label": GATE_LABELS[code]} for k in regime["gates"]}}
+
+
 def apply_gate(c: dict, regime: dict) -> dict:
     row = dict(c)
     code = regime["gates"][row["type"]]["code"]
@@ -741,7 +751,7 @@ def scan() -> dict:
         universe.insert(0, by_symbol["BTCUSDT"])
     btc_daily = fetch_klines("BTCUSDT", "1d", 90)
     btc4 = fetch_klines("BTCUSDT", "4h", 90)
-    regime = btc_regime(btc_daily, btc4, universe)
+    regime = center_lock(btc_regime(btc_daily, btc4, universe), guide_home.center_gate())
 
     found: list[dict] = []
     failures: list[str] = []

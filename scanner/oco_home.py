@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import guide_home  # noqa: E402
 import ojutam_home as home  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1] / "outputs"
@@ -125,13 +126,13 @@ def list_html(key: str, rows: list[dict], scan_href: str, hidden: bool) -> str:
     return f'<div data-ocl="{key}"{" hidden" if hidden else ""}><div class="oh-grid">{cards}</div>{tie}</div>'
 
 
-def block(upbit: list[dict], binance: list[dict], day: str) -> str:
+def block(upbit: list[dict], binance: list[dict], day: str, guide: str = "") -> str:
     prices = {r["code"]: {"n": r["name"], "p": r["price"], "tv": r["tv"]} for r in [*upbit, *binance] if r["price"] is not None}
     attrs = (f'data-day="{esc(day)}" data-hold-key="ojutamHoldingsCoin" data-app="오코탐" '
              f'data-prices="{esc(json.dumps(prices, ensure_ascii=False, separators=(",", ":")))}"')
     tabs = ('<div class="oh-switch" role="group" aria-label="거래소 선택"><button type="button" data-ocx="up" aria-pressed="true">업비트</button>'
             '<button type="button" data-ocx="bn" aria-pressed="false">바이낸스</button></div>')
-    return (f'{START}<style id="oco-home-style">{CSS}</style><section class="oh oc" aria-label="오늘 볼 코인" {attrs}>'
+    return (f'{START}<style id="oco-home-style">{CSS}</style>{guide}<section class="oh oc" aria-label="오늘 볼 코인" {attrs}>'
             f'<a class="oc-stage" href="#stageCode" aria-live="polite">현재 시장 단계 <b id="ocStage">확인 중</b><span>자세히 ↓</span></a><div class="oh-head"><div><h2>오늘 볼 코인 {home.SHOW_N}개</h2><p>점수가 높은 순서예요. 줄을 누르면 계획이 펼쳐져요. 매수 신호가 아니에요.</p></div>{tabs}</div>'
             f'<section id="oh-hold" class="oh-hold" hidden></section>'
             f'{list_html("up", upbit, "scan.html", False)}{list_html("bn", binance, "binance/scan.html", True)}</section>'
@@ -177,13 +178,37 @@ def place(text: str, blk: str) -> str:
     return text.replace(ANCHOR, blk + ANCHOR, 1)
 
 
+def hold_back(rows: list[dict], gate) -> list[dict]:
+    """비트코인 신호등이 빨간불이면 점수가 높아도 새로 사는 상태로 보여주지 않는다."""
+    if gate:
+        for r in rows:
+            if r["st"] != "추격 금지":
+                r.update(st="진입가 대기", label="비트 때문에 보류", note=" · ".join(x for x in (gate[1], r["note"]) if x))
+    return rows
+
+
+def guide_block() -> str:
+    """길라잡이에 문제가 있어도 오늘 볼 코인 목록은 그대로 나오게 한다."""
+    try:
+        return guide_home.block()
+    except Exception as e:  # noqa: BLE001
+        print(f"길라잡이 화면 건너뜀: {type(e).__name__} {e}")
+        return ""
+
+
 def main() -> int:
     page = ROOT / "index.html"
     upbit = [from_upbit(r) for r in read_json(ROOT / "latest_scan.json")]
     bn = read_json(ROOT / "binance" / "latest.json")
     binance = [from_binance(r) for r in bn.get("candidates", [])]
+    try:
+        gate = guide_home.center_gate()
+    except Exception as e:  # noqa: BLE001
+        print(f"신호등 확인 건너뜀: {type(e).__name__} {e}")
+        gate = None
+    upbit, binance = hold_back(upbit, gate), hold_back(binance, gate)
     day = str(bn.get("generated_at", ""))[:16].replace("T", " ") + " KST"
-    page.write_text(place(page.read_text(encoding="utf-8"), block(upbit, binance, day)), encoding="utf-8")
+    page.write_text(place(page.read_text(encoding="utf-8"), block(upbit, binance, day, guide_block())), encoding="utf-8")
     print(f"오코탐 메인: 업비트 {len(upbit)}개, 바이낸스 {len(binance)}개 후보로 새 목록을 넣었습니다")
     return 0
 

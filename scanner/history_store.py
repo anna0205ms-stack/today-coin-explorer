@@ -184,6 +184,9 @@ def append_snapshot(at: datetime | None = None) -> dict:
     if btc:
         payload["btc"] = {k: btc.get(k) for k in ("price", "daily_state", "four_hour_state", "box", "basis")}
         payload["alt_policy"] = btc.get("alt_policy", {})
+        center = market_regime.get("center_gate")
+        if center:
+            payload["alt_policy"] = {"mode": "신규중단", "size_pct": 0, "new_entry": "중단", "existing": "분할 정리 우선", "reason": center["reason"]}
     STORE.parent.mkdir(parents=True, exist_ok=True)
     records = read_json(STORE, [])
     by_time = {record.get("snapshot_at"): record for record in records}

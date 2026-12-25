@@ -37,6 +37,11 @@ on:
       - "scanner/apply_space_header.py"
       - "scanner/add_explorer_switch.py"
       - "scanner/oco_home.py"
+      - "scanner/guide/**"
+      - "scanner/guide_home.py"
+      - "scanner/guide_home.css"
+      - "scanner/guide_home.js"
+      - "outputs/guide/past.json"
       - "scanner/ojutam_home.py"
       - "scanner/ojutam_home_hold.js"
       - "scanner/rotation_position.py"
@@ -110,6 +115,7 @@ jobs:
         run: |
           python scanner/bitcoin_regime.py
           python scanner/global_market_data.py
+          node scanner/guide/guide.mjs || echo "길라잡이 건너뜀(9시간이 지나면 신호등이 판단 보류로 바뀝니다)"
           python scanner/market_regime.py
           python scanner/btc_scenario.py
           python scanner/upbit_market_breadth.py

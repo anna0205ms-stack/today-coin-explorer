@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import json
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import guide_home  # noqa: E402
 
 KST = timezone(timedelta(hours=9))
 ROOT = Path(__file__).resolve().parents[1]
@@ -120,6 +124,9 @@ def apply_market_gate(candidate: dict, regime: dict) -> dict:
     row = dict(candidate)
     pattern_action = row.get("pattern_action") or row.get("action") or "진입가 대기"
     code, reason = GATE_RULES[regime["stage"]].get(row.get("type"), ("BLOCK", "시장 단계와 맞지 않음"))
+    center = regime.get("center_gate")
+    if center:  # 비트코인 신호등이 빨간불이면 시장 단계보다 먼저 적용한다
+        code, reason = center["code"], center["reason"]
     final_action = pattern_action
     if pattern_action in {"추격 금지", "구조 무효", "목표 접근·익절 우선"}:
         final_action = pattern_action
@@ -170,8 +177,19 @@ def build_regime(btc: dict, global_data: dict, previous_stage: str | None = None
     }
 
 
+def apply_center(regime: dict, gate) -> dict:
+    """비트코인 신호등(길라잡이)이 새로 사는 것을 막으면 신규 비중을 0으로 하고 모든 유형을 잠근다."""
+    if not gate:
+        return regime
+    code, reason = gate
+    return {**regime, "alt_entry_limit_pct": 0, "center_gate": {"code": code, "reason": reason},
+            "reasons": [reason, *regime["reasons"]],
+            "gates": {k: {"code": code, "label": GATE_LABELS[code], "reason": reason} for k in regime["gates"]}}
+
+
 def main() -> None:
     regime = build_regime(read(OUT / "bitcoin_regime.json", {}), read(OUT / "global_market_data.json", {}), _previous_stage())
+    regime = apply_center(regime, guide_home.center_gate())
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(json.dumps(regime, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"시장 {regime['stage']} {regime['name']} · 신규진입 {regime['alt_entry_limit_pct']}%")
