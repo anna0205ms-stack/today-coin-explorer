@@ -64,6 +64,10 @@ def points(v: dict, cur: str) -> str:
         return ""
     rows = [("저점", box["bottom"], "g"), ("고점", box["top"], "r")] if box.get("ended") else [
         ("저점", box["bottom"], "g"), ("매수점", v["buy"], "g"), ("매도점", v["sell"], "r"), ("고점", box["top"], "r")]
+    if v.get("sup") and v["sup"]["kind"] != "박스 저점":
+        rows.insert(0, ("지지선", v["sup"]["top"], "b"))
+    if v.get("target") is not None:
+        rows.append(("목표", v["target"], "r"))
     if v.get("bad") is not None:
         rows.append(("틀린 가격", v["bad"], "p"))
     tail = {"매수점": " 아래", "매도점": " 위"}
@@ -83,7 +87,7 @@ def coin_card(c: dict, block: bool, past) -> str:
     name, tone, _ = VERDICT[v["verdict"]]
     box = v.get("box") or {}
     plan = ""
-    if v.get("bad") is not None and not box.get("ended"):
+    if v.get("bad") is not None and v.get("buy") is not None and v["buy"] > v["bad"]:
         live = v["verdict"] in ("buy", "held")
         entry = v["price"] if live else v["buy"]
         state = "now" if v["verdict"] == "buy" and not block else "held" if v["verdict"] == "held" else "later"
@@ -155,17 +159,22 @@ def score_panel(guide: dict, past) -> str:
         day = lambda ms: f"{datetime.fromtimestamp(ms / 1000, KST):%Y.%m.%d}"
         risk = past["light"].get("RISK")
         lines = []
-        if past["buy"]["avg"] is not None and past["buy"]["avg"] <= 0:
-            lines.append("매수 신호를 그대로 따라 샀다면 손해였어요. 살 이유가 아니라 볼 만한 자리로만 쓰세요.")
+        ce = past.get("center")
+        mid = ""
+        if ce and ce["touch"]["done"] and ce["turned"]["done"]:
+            mid = (f'<p>비트코인이 매수존에 왔을 때 큰 알트를 나눠 샀다면</p><dl class="gd-tally">{tally("도착하자마자", ce["touch"])}{tally("반전 확인 뒤", ce["turned"])}</dl>')
+            lines.append(f'도착하자마자 산 {ce["touch"]["done"]}번 중 {ce["touch"]["broke"]}번은 매도존에 가기 전에 박스가 먼저 깨졌어요.')
+        if past["buy"]["avg"] is not None and past["buy"]["avg"] <= past["base"]:
+            lines.append("매수 신호를 그대로 따라 사도 아무 날이나 산 것보다 낫지 않았어요. 살 이유가 아니라 볼 만한 자리로만 쓰세요.")
         if past["sell"]["avg"] is not None and past["sell"]["avg"] >= past["base"]:
             lines.append("정리할 자리에서 판 뒤 평균은 오히려 올랐어요. 많이 벌게 해주는 규칙이 아니라 위험을 줄이는 규칙이에요.")
         if risk and risk["avg"] < past["base"] - 0.01:
             lines.append(f'효과가 가장 뚜렷했던 것은 비트코인 박스가 깨졌을 때 안 사는 것이에요. 그 뒤 10일 동안 알트는 평균 {pct(risk["avg"])}였어요(아무 날이나 고르면 {pct(past["base"])}).')
         old = (f'<div><h3>과거 봉으로 다시 계산한 성적</h3><p>{day(past["from"])}부터 {day(past["to"])}까지, 큰 알트 {len(past["coins"])}개(바이낸스). 실제로 거래한 기록이 아니에요.</p>'
-               f'<dl class="gd-tally">{tally("살 만한 자리", past["buy"])}{tally("비트 때문에 보류", past["held"])}{tally("정리할 자리", past["sell"], True)}</dl>'
+               f'<dl class="gd-tally">{tally("살 만한 자리", past["buy"])}{tally("비트 때문에 보류", past["held"])}{tally("정리할 자리", past["sell"], True)}</dl>{mid}'
                f'<ul class="gd-learn">{"".join(f"<li>{esc(x)}</li>" for x in lines)}</ul></div>')
     return (f'<section class="gd-box" id="gd-score"><h2>신호 성적표</h2><div class="gd-two">{old}{live}</div>'
-            '<p class="gd-sub">살 만한 자리는 매도점이나 틀린 가격에 먼저 닿은 쪽, 둘 다 아니면 20일 뒤로 계산하고 수수료 0.2%를 뺐어요. 정리할 자리는 10일 뒤 가격이에요.</p></section>')
+            '<p class="gd-sub">살 만한 자리는 목표(잃을 폭의 2배)나 틀린 가격에 먼저 닿은 쪽, 둘 다 아니면 20일 뒤로 계산하고 수수료 0.2%를 뺐어요. 정리할 자리는 10일 뒤 가격이에요.</p></section>')
 
 
 def block(guide=None, past=None, now: float | None = None) -> str:
@@ -176,6 +185,6 @@ def block(guide=None, past=None, now: float | None = None) -> str:
         return f'{css}<div class="gd"><section class="gd-light yellow"><div class="gd-say"><div><small>비트코인 신호등</small><h2>판단 보류</h2><p>시세를 새로 받지 못했어요. 다음 갱신까지 이 신호등을 쓰지 마세요.</p></div></div></section></div>'
     tabs = '<div class="oh-switch" role="group" aria-label="길라잡이 거래소 선택"><button type="button" data-gdx="up" aria-pressed="true">업비트</button><button type="button" data-gdx="bn" aria-pressed="false">바이낸스</button></div>'
     return (f'{css}<div class="gd" data-at="{guide["at"]}" data-max="{MAX_AGE_H}">{light_panel(guide)}'
-            f'<section class="gd-coins"><div class="gd-head"><div><h2>코인별 길라잡이</h2><p>초록 띠에서 사고 빨간 띠에서 파는 그림이에요. 초록 띠에 왔다고 바로 사지 않고 반전 캔들을 확인해요. 초기 박스는 첫 반등으로 막 생긴 것이라 아직 약해요.</p></div>{tabs}</div>'
+            f'<section class="gd-coins"><div class="gd-head"><div><h2>코인별 길라잡이</h2><p>초록 띠(박스 저점)나 파란 띠(예전 지지선)에서 사고, 빨간 띠에서 팔아요. 닿았다고 바로 사지 않고 반전 캔들과 다음 봉까지 확인해요.</p></div>{tabs}</div>'
             f'{coin_list(guide, "up", past, False)}{coin_list(guide, "bn", past, True)}</section>{calc_panel(guide)}{score_panel(guide, past)}'
             f'<p class="gd-sub">참고용이며 매매 추천은 아니에요.</p></div><script>{(HERE / "guide_home.js").read_text(encoding="utf-8")}</script>')

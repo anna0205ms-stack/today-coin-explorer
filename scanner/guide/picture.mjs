@@ -8,6 +8,7 @@ export function picture(name, day, v) {
     if (!bx.ended) lines.push([v.sell, '매도점', '#ff9d94'], [v.buy, '매수점', '#8dfbcb']);
     if (v.bad != null) lines.push([v.bad, '틀린 가격', '#c7a6ff']);
   }
+  const sp = v.sup && v.sup.kind !== '박스 저점' && v.sup.top >= v.price * 0.8 ? v.sup : null; if (sp) lines.push([sp.top, '지지선', '#66cbff']);
   lines.push([v.price, '지금', '#ffd23f']);
   let lo = Math.min(...b.map(x => x.l), ...lines.map(x => x[0])), hi = Math.max(...b.map(x => x.h), ...lines.map(x => x[0]));
   const g = (hi - lo) * 0.03; lo -= g; hi += g;
@@ -20,6 +21,7 @@ export function picture(name, day, v) {
   });
   const band = (p, q, c) => `<rect x="0" y="${y(p)}" width="${W - R}" height="${Math.max(1, y(q) - y(p)).toFixed(1)}" fill="${c}"/>`;
   const k = bx?.ref ? '1a' : '33', zones = bx && !bx.ended ? band(bx.top, v.sell, '#ff7468' + k) + band(v.buy, bx.bottom, '#4df5ae' + k) : '';
+  const wall = sp ? band(sp.top, sp.bottom, '#66cbff33') : '';
   const lab = lines.map(([p, t, c]) => ({ p, t, c, y: y(p) })).sort((a, c) => a.y - c.y);
   for (let i = 0; i < lab.length; i++) lab[i].at = Math.max(lab[i].y, i ? lab[i - 1].at + 15 : T + 5);
   let max = H - 8; for (let i = lab.length - 1; i >= 0; i--) { lab[i].at = Math.min(lab[i].at, max); max = lab[i].at - 15; }
@@ -28,5 +30,5 @@ export function picture(name, day, v) {
   if (v.signal) { const i = b.findLastIndex(k => k.t <= v.signal.t); if (i >= 0) dot = `<path d="M${x(i)} ${y(b[i].l) + 5}l6 10h-12z" fill="#ffd23f"/>`; }
   const d = t => { const q = new Date(t); return `${q.getUTCMonth() + 1}/${q.getUTCDate()}`; };
   const days = [0, Math.floor(n / 2)].map(i => `<text x="${i ? x(i) : 2}" y="${H - 5}" fill="#bddccd">${d(b[i].t)}</text>`).join('') + `<text x="${W - R - 4}" y="${H - 5}" text-anchor="end" fill="#bddccd">${d(b[n - 1].t)}</text>`;
-  return `<svg class="gd-pic" viewBox="0 0 ${W} ${H}" role="img" aria-label="${name.replace(/[<>&"]/g, '')} 일봉 박스 그림" font-size="11.5" font-weight="700">${zones}<path d="${up}" stroke="#4df5ae" fill="#4df5ae" stroke-width=".9"/><path d="${dn}" stroke="#ff7468" fill="#ff7468" stroke-width=".9"/>${draw}${dot}${days}</svg>`;
+  return `<svg class="gd-pic" viewBox="0 0 ${W} ${H}" role="img" aria-label="${name.replace(/[<>&"]/g, '')} 일봉 박스 그림" font-size="11.5" font-weight="700">${zones}${wall}<path d="${up}" stroke="#4df5ae" fill="#4df5ae" stroke-width=".9"/><path d="${dn}" stroke="#ff7468" fill="#ff7468" stroke-width=".9"/>${draw}${dot}${days}</svg>`;
 }

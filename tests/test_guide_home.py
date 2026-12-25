@@ -43,7 +43,7 @@ def test_stale_guide_hides_every_signal():
 
 def test_buy_card_shows_points_and_past_record():
     out = g.block(sample(), PAST, NOW)
-    for word in ("저점", "매수점", "매도점", "고점", "틀린 가격", "74번 중 14번", "손해였어요"):
+    for word in ("저점", "매수점", "매도점", "고점", "틀린 가격", "74번 중 14번", "낫지 않았어요"):
         assert word in out
     assert 'data-plan="now"' in out and "<b>코인" not in out.replace("<b>&lt;b&gt;코인", "")
     assert 'data-plan="now"' not in g.block(sample("TRIM", True), PAST, NOW)

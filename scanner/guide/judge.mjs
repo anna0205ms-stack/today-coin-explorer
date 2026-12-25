@@ -1,14 +1,13 @@
 // 길라잡이 판정과 성적표 계산. 자료를 받거나 파일을 쓰지 않는다. 봉은 모두 마감 봉 {t(시작, ms),o,h,l,c,v}.
-import { analyze, RULES } from './engine.mjs';
-import { entries } from './entry.mjs';
+import { analyze, atr, reversalUp, swings, zones, RULES } from './engine.mjs';
 import { centerState } from './center.mjs';
 
 export const DAY = 864e5, H4 = 144e5;
-export const SET = { days: 400, h4Look: 300, freshDay: 3, freshH4: 18, chase: 0.5, buyMax: 0.35, stopPad: 0.5, holdDays: 20, afterDays: 10, fee: 0.002 };
+export const SET = { days: 400, long: 1000, freshDay: 2, wait: 5, chase: 0.5, stopPad: 0.5, reward: 2, holdDays: 20, afterDays: 10, fee: 0.002 };
 export const BLOCK = ['CLEAR', 'TRIM', 'RISK'];
 
-// 비트코인 자리 → 신호등. pos 는 비트코인이 박스 어디에 있는지.
-export function lightOf(state) {
+// 비트코인 자리 → 신호등. 매수존에 왔을 때는 두 단계다: 도착하면 고르기만, 반전이 확인되면(turned) 나눠서 사기.
+export function lightOf(state, turned = false) {
   const low = state.code === 'NORMAL' && state.boxes.some(b => b.pos <= RULES.buy);
   return {
     CLEAR: { color: 'red', title: '대부분 정리할 자리', text: '비트코인이 박스 맨 위예요. 알트가 오르고 있어도 새로 사지 않고, 가진 것은 대부분 정리해요.' },
@@ -16,45 +15,71 @@ export function lightOf(state) {
     RISK: { color: 'red', title: '새로 사지 않기', text: '비트코인 박스가 아래로 깨졌어요. 알트의 반등도 믿지 않아요.' },
     BREAK: { color: 'yellow', title: '쫓아 사지 않기', text: '비트코인이 박스 위로 나갔어요. 내려왔을 때 그 가격을 지키는지 먼저 봐요.' },
     NONE: { color: 'yellow', title: '판단 보류', text: '비트코인에 뚜렷한 박스가 없어요. 새로 사는 것은 서두르지 않아요.' },
-    NORMAL: low ? { color: 'green', title: '살 자리를 찾는 때', text: '비트코인이 매수존에 있어요. 매수존에서 반전 캔들이 확인된 코인만 골라요.' }
-      : { color: 'green', title: '코인별로 보기', text: '비트코인이 매도존이 아니에요. 코인마다 자기 박스의 자리를 따라요.' },
+    NORMAL: turned ? { color: 'green', title: '나눠서 사는 때', text: '비트코인이 지지선에서 반전 캔들을 만들고 다음 봉이 확인했어요. 골라 둔 코인을 나눠서 사요. 박스 저점이 깨지면 멈춰요.' }
+      : low ? { color: 'yellow', title: '살 코인만 고르는 때', text: '비트코인이 매수존에 왔어요. 아직 사지 않고 고르기만 해요. 반전 캔들이 나오고 다음 봉이 확인하면 나눠서 사요.' }
+      : { color: 'green', title: '코인별로 보기', text: '비트코인이 매도존이 아니에요. 코인마다 자기 지지선에서 반전이 확인된 것만 봐요.' },
   }[state.code];
 }
 
 // 화면과 계산에 쓸 박스 하나를 고른다. 매도존에 닿은 박스가 먼저, 다음은 매수존, 다음은 큰 박스.
 const pick = s => s.hot ?? s.boxes.find(b => b.pos <= RULES.buy) ?? s.boxes[0] ?? null;
 
-// 박스 하단에서 나온, 아직 살아 있고 가격이 멀리 가지 않은 매수 타점
-export function liveBuy(bars, r, box, price, fresh, name) {
-  const top = box.bottom + (box.top - box.bottom) * RULES.buy;
-  const e = entries(bars, r.atr, r.sw).list.filter(x => x.s === 1 && x.state === '진행 중' && bars.length - 1 - x.i <= fresh).at(-1);
-  if (!e || e.level > top || e.stop >= price || price > e.entry + SET.chase * e.risk) return null;
-  return { tf: name, t: e.t, entry: e.entry, stop: e.stop, tags: e.tags, kind: e.kind };
+// 코인 자기 지지선: 박스 저점(0~15%)과 예전에 크게 돌아선 가격대. 지지선은 늘 그 전날까지의 봉으로만 정한다.
+// 닿은 뒤 5봉 안에 반전 캔들이 나오고 다음 봉이 그 고가 위에서 마감하면 확인. memo 는 같은 날의 지지선을 다시 계산하지 않으려는 것.
+export function supportOf(b, price, memo = new Map()) {
+  const n = b.length - 1; if (n < 120) return null;
+  const a = atr(b), piv = swings(b, a, 3);
+  const known = i => { // i번째 봉이 시작되기 전에 알 수 있던 지지선
+    const key = b[i].t; if (memo.has(key)) return memo.get(key);
+    const out = centerState(analyze(b.slice(Math.max(0, i - SET.days), i))).boxes.filter(x => x.pos > RULES.buy)
+      .map(x => ({ kind: '박스 저점', bottom: x.bottom, top: x.bottom + RULES.buy * (x.top - x.bottom) }));
+    out.push(...zones(b, { a, piv, upto: i - 1 }).below.map(z => ({ kind: '예전 지지대', bottom: z.bottom, top: z.top })));
+    memo.set(key, out); return out;
+  };
+  let act = null, hit = null;
+  for (let i = Math.max(100, n - 12); i <= n; i++) {
+    const x = b[i];
+    if (act && (x.c < act.bottom || i - act.i > SET.wait)) act = null;
+    if (!act) { const z = known(i).find(q => x.l <= q.top); if (z && x.c >= z.bottom) act = { ...z, i }; }
+    if (act && i - 1 >= act.i && x.c > b[i - 1].h && reversalUp(b, i - 1)) { hit = { ...act, i, t: x.t, entry: x.c, stop: act.bottom - SET.stopPad * a[i] }; act = null; }
+  }
+  const live = hit && n - hit.i <= SET.freshDay && price > hit.stop && price <= hit.entry + SET.chase * (hit.entry - hit.stop) ? hit : null;
+  const z = zones(b, { a, piv }), near = [...z.inside, ...z.below].find(q => q.bottom <= price);
+  const wait = !live && act && price >= act.bottom && price <= act.top + a[n] ? act : null;
+  const now = live ?? wait ?? (near ? { kind: '예전 지지대', bottom: near.bottom, top: near.top } : null);
+  return { atr: a[n], live, wait, now: now && { kind: now.kind, bottom: now.bottom, top: now.top } };
 }
 
-export function judge(day, h4, btcCode, tools) {
+export function judge(day, h4, btcCode, sup = null) {
   if (day.length < 60 || !h4.length) return { verdict: 'none', why: '상장한 지 얼마 안 돼 봉이 부족해요', price: h4.at(-1)?.c ?? day.at(-1)?.c ?? null };
-  const price = h4.at(-1).c, r = analyze(day), s = centerState(r, price), box = pick(s), base = { price, trend: s.trend, code: s.code };
+  const price = h4.at(-1).c, r = analyze(day), s = centerState(r, price), box = pick(s), base = { price, trend: s.trend, code: s.code, ...(sup?.now ? { sup: sup.now } : {}) };
+  // 매도존이 아니면 자기 지지선의 신호를 먼저 본다. 박스가 끝났거나 없어도 예전 지지대에서는 살 수 있다.
+  const own = shape => {
+    if (sup?.live) {
+      const k = sup.live, v = { ...shape, buy: k.top, bad: k.stop, target: price + SET.reward * (price - k.stop), signal: { tf: '일봉', t: k.t, entry: k.entry, stop: k.stop, kind: k.kind } };
+      return BLOCK.includes(btcCode) ? { ...v, verdict: 'held', why: '살 자리 모양은 나왔지만, 비트코인 신호등이 빨간불이라 보류해요' }
+        : { ...v, verdict: 'buy', why: `${k.kind}에서 반전 캔들이 나오고 다음 봉이 확인했어요` };
+    }
+    if (sup?.wait) return { ...shape, buy: sup.wait.top, bad: sup.wait.bottom - SET.stopPad * sup.atr, verdict: 'wait', why: `${sup.wait.kind}에 왔어요. 반전 캔들과 다음 봉 확인을 기다려요` };
+    return null;
+  };
   if (!box) {
     const old = (s.code === 'BREAK' ? s.over : s.under).at(-1);
     if (s.code === 'NONE') { // 확인된 박스가 없으면 최근 60일의 저점과 고점을 참고로만 보여준다. 신호는 내지 않는다.
       const w = [...day.slice(-60), h4.at(-1)], bottom = Math.min(...w.map(x => x.l)), top = Math.max(...w.map(x => x.h)), span = top - bottom;
-      return { ...base, verdict: 'none', box: { kind: '최근 60일', bottom, top, ref: true }, pos: (price - bottom) / span, buy: bottom + span * RULES.buy, sell: bottom + span * RULES.sell, why: '확인된 박스가 아직 없어요. 최근 60일의 저점과 고점을 참고로만 보여줘요' };
+      const ref = { ...base, box: { kind: '최근 60일', bottom, top, ref: true }, pos: (price - bottom) / span, buy: bottom + span * RULES.buy, sell: bottom + span * RULES.sell };
+      return own(ref) ?? { ...ref, verdict: 'none', why: '확인된 박스가 아직 없어요. 최근 60일의 저점과 고점을 참고로만 보여줘요' };
     }
     const back = price >= old.bottom && price <= old.top;
-    return { ...base, verdict: s.code === 'BREAK' ? 'break' : 'risk', box: { kind: old.kind, bottom: old.bottom, top: old.top, ended: true },
+    const gone = { ...base, box: { kind: old.kind, bottom: old.bottom, top: old.top, ended: true } };
+    return own(gone) ?? { ...gone, verdict: s.code === 'BREAK' ? 'break' : 'risk',
       why: back ? (s.code === 'BREAK' ? '박스 위로 나갔다가 다시 안으로 내려왔어요. 가짜 돌파일 수 있어 새 박스를 기다려요' : '박스 아래로 깨졌다가 다시 안으로 올라왔어요. 새 박스가 만들어지는지 기다려요')
         : s.code === 'BREAK' ? '박스 위로 나갔어요. 쫓아 사지 않고, 내려와서 예전 고점을 지키는지 봐요' : '박스 아래로 깨졌어요. 반등해도 예전 저점 위로 돌아오기 전에는 안 사요' };
   }
   const span = box.top - box.bottom, buy = box.bottom + span * RULES.buy, bad = box.bottom - SET.stopPad * r.atr;
   const out = { ...base, box: { kind: box.kind, bottom: box.bottom, top: box.top }, pos: box.pos, buy, sell: box.sell, bad };
   if (s.hot) return { ...out, verdict: 'sell', deep: box.pos >= RULES.deepSell, why: box.pos >= RULES.deepSell ? '박스 맨 위예요. 가진 것은 대부분 정리할 자리예요' : '매도존에 왔어요. 가진 것은 나눠서 팔 자리예요' };
-  const hit = box.pos <= SET.buyMax ? tools.h4(box, price) ?? liveBuy(day, tools.day(r), box, price, SET.freshDay, '일봉') : null;
-  if (hit) {
-    const sig = { ...out, bad: hit.stop, signal: hit };
-    return BLOCK.includes(btcCode) ? { ...sig, verdict: 'held', why: '살 자리 모양은 나왔지만, 비트코인 신호등이 빨간불이라 보류해요' }
-      : { ...sig, verdict: 'buy', why: `매수존에서 ${hit.tf} 반전 캔들이 나오고 다음 봉이 확인했어요` };
-  }
+  const mine = own(out); if (mine) return mine;
   if (box.pos <= RULES.buy) return { ...out, verdict: 'wait', why: '매수존에 내려왔어요. 반전 캔들이 나올 때까지 기다려요' };
   return { ...out, verdict: 'mid', why: '박스 중간이에요. 매수존까지 내려오기를 기다려요' };
 }
@@ -63,7 +88,7 @@ export function judge(day, h4, btcCode, tools) {
 export function record(rows, key, x, before, t) {
   const kind = { buy: 'buy', held: 'held', sell: 'sell' }[x.verdict];
   if (!kind || before === x.verdict || rows.some(r => r.key === key && r.kind === kind && !r.done)) return null;
-  const row = { key, kind, t, px: x.price, trend: x.trend, ...(kind === 'sell' ? {} : { stop: x.bad, target: x.sell }), done: null };
+  const row = { key, kind, t, px: x.price, trend: x.trend, ...(kind === 'sell' ? {} : { stop: x.bad, target: x.target }), done: null };
   rows.push(row); return row;
 }
 
@@ -77,7 +102,7 @@ export function settle(row, h4) {
   for (const x of after) {
     const end = (px, how) => ({ ...row, done: { t: x.t + H4, ret: px / row.px - 1 - SET.fee, how } });
     if (x.l <= row.stop) return end(Math.min(x.o, row.stop), '틀린 가격 닿음');
-    if (x.h >= row.target) return end(Math.max(x.o, row.target), '매도점 닿음');
+    if (x.h >= row.target) return end(Math.max(x.o, row.target), '목표 닿음');
     if (x.t + H4 >= row.t + SET.holdDays * DAY) return end(x.c, `${SET.holdDays}일 지남`);
   }
   return row;

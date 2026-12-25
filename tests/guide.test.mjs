@@ -1,23 +1,23 @@
 // 실행: node --test tests/guide.test.mjs  (인터넷 없이 돈다)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { judge, record, settle, score, lightOf, liveBuy, DAY, H4, SET } from '../scanner/guide/judge.mjs';
+import { judge, record, settle, score, lightOf, supportOf, DAY, H4, SET } from '../scanner/guide/judge.mjs';
 import { picture } from '../scanner/guide/picture.mjs';
-import { replay, stockToken, look } from '../scanner/guide/guide.mjs';
+import { replay, stockToken, look, centerTrades } from '../scanner/guide/guide.mjs';
 
 const wave = (n, len, f, amp = 10) => { let s = 7, p = null; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647; return Array.from({ length: n }, (_, i) => { const c = 100 + amp * Math.sin(i / f) + rnd() * 2, o = p ?? c; p = c; return { t: i * len, o, c, h: Math.max(o, c) + rnd() * 1.5, l: Math.min(o, c) - rnd() * 1.5, v: 100 + rnd() * 50 }; }); };
-const none = { day: () => ({ atr: [], sw: [] }), h4: () => null };
+const none = null;
 const at = p => [{ t: 0, o: p, h: p, l: p, c: p, v: 1 }];
 const day = wave(300, DAY, 6);
 
 test('자리 이름: 위는 정리, 아래는 기다림, 밖은 이탈과 돌파', () => {
-  const box = judge(day, at(100), 'NORMAL', { day: () => ({ atr: [1], sw: [] }), h4: () => null });
+  const box = judge(day, at(100), 'NORMAL', none);
   assert.ok(box.box.top > box.sell && box.sell > box.buy && box.buy > box.box.bottom && box.box.bottom > box.bad);
   const { bottom, top } = box.box, go = k => judge(day, at(bottom + (top - bottom) * k), 'NORMAL', none).verdict;
   assert.equal(go(0.5), 'mid'); assert.equal(go(0.8), 'sell'); assert.equal(go(0.95), 'sell');
 });
 test('비트코인이 빨간불이면 살 자리가 보류로 바뀐다', () => {
-  const sig = { tf: '4시간봉', t: 0, entry: 91, stop: 88, tags: [], kind: '' }, t = { ...none, h4: () => sig };
+  const k = { kind: '예전 지지대', bottom: 89, top: 91, stop: 80, entry: 91, t: 0 }, t = { atr: 1, live: k, wait: null, now: k };
   const b = judge(day, at(100), 'NORMAL', none).box, p = b.bottom + (b.top - b.bottom) * 0.1;
   for (const c of ['NORMAL', 'BREAK', 'NONE']) assert.equal(judge(day, at(p), c, t).verdict, 'buy');
   for (const c of ['TRIM', 'CLEAR', 'RISK']) assert.equal(judge(day, at(p), c, t).verdict, 'held');
@@ -26,10 +26,27 @@ test('봉이 모자라면 신호를 내지 않는다', () => assert.equal(judge(
 test('신호등 다섯 가지', () => {
   const s = (code, pos = 0.5) => lightOf({ code, boxes: [{ pos }] });
   assert.deepEqual(['CLEAR', 'TRIM', 'RISK', 'BREAK', 'NONE', 'NORMAL'].map(c => s(c).color), ['red', 'red', 'red', 'yellow', 'yellow', 'green']);
-  assert.match(s('NORMAL', 0.1).title, /살 자리/);
+  assert.equal(s('NORMAL', 0.1).color, 'yellow'); assert.match(s('NORMAL', 0.1).title, /고르는/);
+  assert.equal(lightOf({ code: 'NORMAL', boxes: [{ pos: 0.2 }] }, true).title, '나눠서 사는 때'); assert.equal(lightOf({ code: 'TRIM', boxes: [] }, true).color, 'red');
+});
+test('지지선: 닿으면 기다리고, 반전 캔들 다음 봉이 확인해야 산다. 깨지면 사라진다', () => {
+  const b = [], bar = (o, h, l, c) => b.push({ t: b.length * DAY, o, h, l, c, v: 100 });
+  let p = 130; const to = (q, n) => { const d = (q - p) / n; for (let i = 0; i < n; i++) { const o = p; p += d; bar(o, Math.max(o, p) + 0.8, Math.min(o, p) - 0.8, p); } };
+  to(100, 30); to(150, 40); to(120, 25); to(160, 35); to(103, 30);
+  const last = b.at(-1).c, base = b.length;
+  bar(last, last + 0.3, 99.6, 102.8);                       // 예전 저점 근처까지 내려온 긴 아래꼬리
+  const w = supportOf(b, 102.8); assert.ok(w.wait && !w.live, '닿은 날은 기다림');
+  assert.equal(judge(b, at(102.8), 'NORMAL', w).verdict, 'wait');
+  bar(102.8, 106, 102.5, 105.5); const y = supportOf(b, 105.5); assert.ok(y.live, '다음 봉이 확인');
+  assert.ok(y.live.stop < y.live.bottom && y.live.bottom < 105.5); assert.equal(supportOf(b, y.live.stop - 1).live, null);
+  b.length = base; bar(last, last + 0.3, 90, 91); const z = supportOf(b, 91); assert.ok(!z.live && !(z.wait && z.wait.bottom > 91));
+});
+test('비트코인 3단계 계산: 깨지면 손해, 매도존이면 끝', () => {
+  const B = wave(500, DAY, 9, 18), d = { BTC: { day: B }, A: { day: B }, C: { day: B }, D: { day: B } }, a = centerTrades(d, 200, false), t = centerTrades(d, 200, true);
+  assert.ok(a.total > 0 && a.good <= a.total && a.broke <= a.total && Number.isFinite(a.avg) && t.total <= a.total + 1);
 });
 test('같은 신호는 끝나기 전에 두 번 적지 않는다', () => {
-  const rows = [], v = { verdict: 'buy', price: 100, bad: 90, sell: 130 };
+  const rows = [], v = { verdict: 'buy', price: 100, bad: 90, target: 130 };
   assert.ok(record(rows, 'A', v, undefined, 0)); assert.equal(record(rows, 'A', v, 'buy', 1), null); assert.equal(record(rows, 'A', v, 'mid', 2), null);
   rows[0].done = {}; assert.ok(record(rows, 'A', v, 'mid', 3)); assert.equal(record(rows, 'A', { verdict: 'mid' }, 'buy', 4), null);
 });

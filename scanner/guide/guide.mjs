@@ -5,9 +5,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyze, atr, swings } from './engine.mjs';
+import { analyze, reversalUp, RULES } from './engine.mjs';
 import { centerState } from './center.mjs';
-import { DAY, H4, SET, BLOCK, lightOf, liveBuy, judge, record, settle, score } from './judge.mjs';
+import { DAY, H4, SET, BLOCK, lightOf, supportOf, judge, record, settle, score } from './judge.mjs';
 import { binance, upbit } from './feed.mjs';
 import { picture } from './picture.mjs';
 
@@ -19,22 +19,18 @@ export const MAJOR = { ETH: '이더리움', XRP: '리플', SOL: '솔라나', DOG
 // SOXSB, NVDAB처럼 끝에 B가 붙은 주식 토큰으로 보이는 것은 비트코인을 따라가는 알트가 아니라서 뺀다
 export const stockToken = m => { const k = m.replace(/USDT$/, ''); return k.length >= 4 && k.endsWith('B') && k !== 'SHIB'; };
 
-export const toolsFor = h4 => ({
-  day: r => ({ atr: r.dayAtr, sw: r.swings }),
-  h4: (box, price) => { const b = h4.slice(-SET.h4Look), a = atr(b); return b.length < 60 ? null : liveBuy(b, { atr: a, sw: swings(b, a) }, box, price, SET.freshH4, '4시간봉'); },
-});
-export function look(day, h4, code) {
-  const d = day.slice(-SET.days), t = toolsFor(h4);
-  return judge(d, h4, code, { ...t, day: r => ({ atr: atr(d), sw: r.swings }) });
+export function look(day, h4, code, memo) {
+  return judge(day.slice(-SET.days), h4, code, h4.length ? supportOf(day.slice(-SET.long), h4.at(-1).c, memo) : null);
 }
 
 async function pool(items, n, f) { const out = []; let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await f(items[k]).catch(e => ({ ...items[k], error: String(e.message ?? e) })); } })); return out; }
 
 export async function live(now = Date.now()) {
-  const [bd, bh] = await Promise.all([binance('BTCUSDT', 'day', SET.days, now), binance('BTCUSDT', 'h4', SET.h4Look, now)]);
+  const [bd, bh] = await Promise.all([binance('BTCUSDT', 'day', SET.long, now), binance('BTCUSDT', 'h4', 300, now)]);
   if (bd.length < 60 || !bh.length || now - (bh.at(-1).t + H4) > 2 * H4) throw new Error('비트코인 시세가 최신이 아님');
-  const state = centerState(analyze(bd), bh.at(-1).c), light = lightOf(state), at = bh.at(-1).t + H4;
+  const state = centerState(analyze(bd.slice(-SET.days)), bh.at(-1).c), at = bh.at(-1).t + H4;
   const btc = look(bd, bh, 'NORMAL'); btc.code = state.code;
+  const light = lightOf(state, btc.verdict === 'buy');
 
   const best = (rows, code, sc) => { const m = new Map(); for (const r of rows) if (!(m.get(r[code]) >= +r[sc])) m.set(r[code], +r[sc]); return [...m].sort((x, y) => y[1] - x[1]).slice(0, 10).map(x => x[0]); };
   const scan = read('latest_scan.json', []), bscan = (read('binance/latest.json', {}).candidates ?? []).filter(r => !stockToken(r.market));
@@ -47,7 +43,7 @@ export async function live(now = Date.now()) {
   // 목록에서 빠진 코인도 성적은 끝까지 매긴다
   for (const r of old.rows) if (!r.done && !list.some(c => c.key === r.key)) list.push({ ex: r.key.startsWith('KRW-') ? 'up' : 'bn', key: r.key, name: r.name, cur: r.key.startsWith('KRW-') ? '원' : 'USDT', hidden: true });
   const got = await pool(list, 8, async c => {
-    const f = c.ex === 'up' ? upbit : binance, day = await f(c.key, 'day', SET.days, now), h4 = await f(c.key, 'h4', 400, now);
+    const f = c.ex === 'up' ? upbit : binance, day = await f(c.key, 'day', SET.long, now), h4 = await f(c.key, 'h4', 400, now);
     if (!h4.length || now - (h4.at(-1).t + H4) > 6 * H4) throw new Error('시세가 최신이 아님');
     const v = look(day, h4, state.code);
     return { ...c, h4, v, svg: c.hidden ? '' : picture(c.name, day, v) };
@@ -69,7 +65,7 @@ export async function live(now = Date.now()) {
 
 // 지난 날마다 "그날 화면이 있었다면" 무엇이라고 했을지 똑같은 함수로 판정한다. 그날 뒤의 봉은 넘기지 않는다.
 export function replay(data, from) {
-  const B = data.BTC, rows = [], base = [], byLight = {}, last = {}, idx = {};
+  const B = data.BTC, rows = [], base = [], byLight = {}, last = {}, idx = {}, memo = {};
   const cut = (h, k, t) => { let i = idx[k] ?? 0; while (i < h.length && h[i].t + H4 <= t) i++; idx[k] = i; return h.slice(Math.max(0, i - 400), i); };
   for (let i = from; i < B.day.length; i++) {
     const t = B.day[i].t + DAY, st = centerState(analyze(B.day.slice(Math.max(0, i - SET.days + 1), i + 1)));
@@ -77,7 +73,7 @@ export function replay(data, from) {
       if (k === 'BTC') continue;
       const j = day.findIndex(x => x.t + DAY === t); if (j < 60) continue;
       const hs = cut(h4, k, t); if (hs.at(-1)?.t + H4 !== t) continue;
-      const v = look(day.slice(Math.max(0, j - SET.days + 1), j + 1), hs, st.code), row = record(rows, k, v, last[k], t);
+      const v = look(day.slice(Math.max(0, j - SET.long + 1), j + 1), hs, st.code, memo[k] ??= new Map()), row = record(rows, k, v, last[k], t);
       if (row) { row.name = MAJOR[k]; row.btc = st.trend; row.light = st.code; Object.assign(row, settle(row, h4)); } // 결과는 신호를 적은 뒤에만 매긴다
       last[k] = v.verdict;
       const z = day[j + SET.afterDays]; if (z) { const r = z.c / day[j].c - 1; base.push(r); (byLight[st.code] ??= []).push(r); }
@@ -86,14 +82,33 @@ export function replay(data, from) {
   return { rows, base, byLight };
 }
 
+// 비트코인이 매수존에 오면 큰 알트를 똑같이 나눠 사고, 그 박스의 매도존에 닿거나 저점 아래로 마감하면 다음 날 시가에 모두 판다.
+// turned: 도착한 날 바로가 아니라 반전 캔들과 다음 봉 확인까지 본 다음에 산다.
+export function centerTrades(data, from, turned) {
+  const B = data.BTC.day, maps = Object.entries(data).filter(([k]) => k !== 'BTC').map(([, x]) => new Map(x.day.map(k => [k.t, k.o]))), out = []; let hold = null;
+  const basket = (i, j) => { const a = maps.map(q => [q.get(B[i].t), q.get(B[j].t)]).filter(x => x[0] && x[1]).map(x => x[1] / x[0] - 1); return a.length >= 3 ? a.reduce((x, y) => x + y, 0) / a.length - SET.fee : null; };
+  for (let i = from; i + 1 < B.length; i++) {
+    const x = B[i];
+    if (hold) {
+      const pos = (x.c - hold.bottom) / (hold.top - hold.bottom);
+      if (pos >= RULES.sell || pos < 0) { const r = basket(hold.i, i + 1); if (r != null) out.push({ r, broke: pos < 0 }); hold = null; }
+      continue;
+    }
+    const s = centerState(analyze(B.slice(Math.max(0, i - SET.days + 1), i + 1))); if (s.hot) continue;
+    const b = turned ? s.boxes.find(q => q.pos <= 0.35 && B[i - 1].l <= q.bottom + RULES.buy * (q.top - q.bottom)) : s.boxes.find(q => q.pos <= RULES.buy);
+    if (b && (!turned || (reversalUp(B, i - 1) && x.c > B[i - 1].h))) hold = { i: i + 1, bottom: b.bottom, top: b.top };
+  }
+  return { total: out.length, done: out.length, good: out.filter(x => x.r > 0).length, broke: out.filter(x => x.broke).length, avg: out.length ? out.reduce((q, x) => q + x.r, 0) / out.length : null };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) try {
   if (process.argv.includes('--backfill')) {
     const names = ['BTC', ...Object.keys(MAJOR)], from = 200, now = Date.now();
-    const got = await pool(names.map(k => ({ k })), 6, async ({ k }) => ({ k, day: await binance(`${k}USDT`, 'day', 1000, now), h4: await binance(`${k}USDT`, 'h4', 6000, now) }));
+    const got = await pool(names.map(k => ({ k })), 6, async ({ k }) => ({ k, day: await binance(`${k}USDT`, 'day', 5000, now), h4: await binance(`${k}USDT`, 'h4', 30000, now) }));
     const bad = got.filter(x => x.error); if (bad.length) throw new Error(`시세를 못 받음: ${bad.map(x => x.k)}`);
-    const { rows, base, byLight } = replay(Object.fromEntries(got.map(x => [x.k, x])), from), m = a => a.reduce((x, y) => x + y, 0) / a.length, B = got[0].day;
-    write('past.json', { made: now, from: B[from].t + DAY, to: B.at(-1).t + DAY, coins: Object.values(MAJOR), ...score(rows), base: m(base), light: Object.fromEntries(Object.entries(byLight).map(([k, a]) => [k, { n: a.length, avg: m(a) }])), rows });
-    console.log(JSON.stringify({ ...score(rows), base: m(base), light: Object.fromEntries(Object.entries(byLight).map(([k, a]) => [k, [a.length, m(a)]])) }, null, 1));
+    const data = Object.fromEntries(got.map(x => [x.k, x])), { rows, base, byLight } = replay(data, from), center = { touch: centerTrades(data, from, false), turned: centerTrades(data, from, true) }, m = a => a.reduce((x, y) => x + y, 0) / a.length, B = got[0].day;
+    write('past.json', { made: now, from: B[from].t + DAY, to: B.at(-1).t + DAY, coins: Object.values(MAJOR), ...score(rows), base: m(base), center, light: Object.fromEntries(Object.entries(byLight).map(([k, a]) => [k, { n: a.length, avg: m(a) }])), rows: rows.map(({ key, kind, t, done }) => ({ key, kind, t, done })) });
+    console.log(JSON.stringify({ ...score(rows), center, base: m(base), light: Object.fromEntries(Object.entries(byLight).map(([k, a]) => [k, [a.length, m(a)]])) }, null, 1));
   } else {
     const g = await live(), n = {}; for (const c of g.coins) n[c.v.verdict] = (n[c.v.verdict] ?? 0) + 1;
     console.log(`길라잡이: ${g.light.title} (${g.code}), 코인 ${g.coins.length}개 ${JSON.stringify(n)}, 못 받은 것 ${g.failed.length}개`);
