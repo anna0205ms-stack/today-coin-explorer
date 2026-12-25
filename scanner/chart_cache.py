@@ -7,8 +7,14 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+
+try:
+    from .upbit_rate_limit import wait_for_request_slot
+except ImportError:
+    from upbit_rate_limit import wait_for_request_slot
 
 KST = timezone(timedelta(hours=9))
 API = "https://api.upbit.com/v1"
@@ -32,11 +38,24 @@ def abc_type(row: dict) -> str:
     return "OTHER"
 
 
+def request_json(url: str, tries: int = 5):
+    """업비트 요청 한도(429)에 걸리면 잠깐 쉬었다가 다시 받는다. 예전에는 여기서 포기해 차트가 비었다."""
+    for attempt in range(tries):
+        wait_for_request_slot()
+        try:
+            with urlopen(Request(url, headers=HEADERS), timeout=30) as response:  # noqa: S310
+                return json.loads(response.read().decode("utf-8"))
+        except (URLError, TimeoutError) as exc:
+            retry = not isinstance(exc, HTTPError) or exc.code == 429 or exc.code >= 500
+            if not retry or attempt == tries - 1:
+                raise
+            time.sleep(1 + attempt)
+
+
 def fetch(market: str, unit: str, count: int) -> list[list]:
     path = "/candles/days" if unit == "day" else "/candles/minutes/240"
     url = API + path + "?" + urlencode({"market": market, "count": count})
-    with urlopen(Request(url, headers=HEADERS), timeout=30) as response:  # noqa: S310
-        rows = json.loads(response.read().decode("utf-8"))
+    rows = request_json(url)
     duration = timedelta(days=1) if unit == "day" else timedelta(hours=4)
     now = datetime.now(KST)
     compact = []
@@ -48,7 +67,6 @@ def fetch(market: str, unit: str, count: int) -> list[list]:
             row["candle_date_time_kst"], float(row["opening_price"]), float(row["high_price"]),
             float(row["low_price"]), float(row["trade_price"]), float(row["candle_acc_trade_volume"]),
         ])
-    time.sleep(0.13)
     return compact
 
 
@@ -86,7 +104,7 @@ def main() -> None:
     h_markets = {row.get("market") for row in read(OUT / "h_breakout.json", [])}
 
     def load(market):
-        return market, {"day": fetch(market, "day", 180 if market in h_markets else 60), "4h": fetch(market, "4h", 48)}
+        return market, {"day": fetch(market, "day", 180 if market in h_markets else 61), "4h": fetch(market, "4h", 61)}
 
     with ThreadPoolExecutor(max_workers=6) as pool:
         futures = {pool.submit(load, market): market for market in markets}
@@ -98,7 +116,8 @@ def main() -> None:
             except Exception as exc:  # 네트워크 한 종목 실패가 전체 화면을 막지 않는다.
                 cache[market] = {"day": [], "4h": [], "error": str(exc)}
     (OUT / "chart_cache.json").write_text(json.dumps(cache, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"chart cache: {len(cache)} markets")
+    missing = sum(not (row["day"] and row["4h"]) for row in cache.values())
+    print(f"chart cache: {len(cache)} markets · 차트 없음 {missing}")
 
 
 if __name__ == "__main__":

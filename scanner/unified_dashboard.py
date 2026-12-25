@@ -10,8 +10,10 @@ from pathlib import Path
 
 try:
     from .trade_tracker_ui import write_tracker_asset
+    from . import type_cards
 except ImportError:
     from trade_tracker_ui import write_tracker_asset
+    import type_cards
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "outputs"
@@ -134,7 +136,7 @@ def action_guide():
 
 def pattern_action_guide():
     """유형 후보 페이지는 시장 게이트가 아닌 개별 차트 모형만 설명한다."""
-    return '''<details class="action-guide" open><summary>🐱 차트 현재판단 보는 법</summary><div class="action-guide-grid">
+    return '''<details class="action-guide tc-help"><summary>🐱 차트 현재판단 보는 법</summary><div class="action-guide-grid">
 <div><span class="badge act0">진입 검토</span><p>해당 차트 모형의 진입 조건을 충족한 후보야.</p></div>
 <div><span class="badge act1">확인 대기</span><p>모형은 맞지만 지지·리테스트 같은 마지막 차트 조건이 남았어.</p></div>
 <div><span class="badge act2">진입가 대기</span><p>계획한 차트 진입구간에 올 때까지 관찰하는 후보야.</p></div>
@@ -492,34 +494,37 @@ def type_page(key, snapshot):
     rows = [pattern_row(row) for row in base_rows if not key.startswith("P") or key in pre_rally_tags((row.get("charts") or {}).get("day") or [])]
     rows.sort(key=lambda row: (ACTION_RANK.get(row.get("action"), 9), -float(row.get("score") or 0)))
     purpose={"A":"강한 상승 뒤 첫 눌림에서 지지를 확인하고 반등 후보를 찾는 곳","B":"긴 하락 뒤 바닥·박스 하단에서 상승 전환 후보를 찾는 곳","C":"박스 상단 돌파 뒤 재지지하는 추가 상승 후보를 찾는 곳","D":"바닥 압축과 매물대 재탈환으로 급등 전 후보를 찾는 곳","E":"급락한 코인이 핵심 하단에서 멈춘 뒤 나오는 1회성 기술적 반등만 0.382까지 노리는 곳","F":"업비트 신고가 상승이 글로벌 과거 횡보 매물대에 도착하거나 돌파하는 후보를 찾는 곳","G":"오늘 완성 일봉에서 아랫동네에서 올라와 저항매물대 하단을 처음 몸통·종가로 장악한 차트만 모아보는 곳","H":"완성 일봉이 과거 저항 매물대 상단 위에서 마감한 코인을 짧은 매매 관점으로 모아보는 곳","P1":"좁은 박스 형태를 비교하는 곳 · 기존 A~G 스캐너 후보에 한정","P2":"넓은 박스에서 반등하는 형태를 비교하는 곳 · 매물대 재탈환은 별도 확인","P3":"단기 상승 흐름을 비교하는 곳 · 추격 전 눌림과 지지 확인","P4":"큰 폭 박스의 형태를 비교하는 곳 · 방향성과 지지 여부 확인"}[key]
-    intro=page_intro(f"{name} 후보",purpose,"① 원칙 확인 → ② 단계별 후보 비교 → ③ 필요한 종목만 펼쳐보기 → ④ 자세한 건 업비트에서 확인")
+    gate=(snapshot.get("market_regime") or {}).get("center_gate") or {}
+    intro=f'<style>{type_cards.CSS}</style><section class="page-intro"><h1>{name} 후보</h1><div class="sub">{purpose}</div></section>'+type_cards.banner(gate)
     cat=asset_uri("cat_entry.webp")
-    guide=f'<section class="panel hero-guide" style="--accent:{color}"><div><h2 style="color:{color}">{title}</h2><div class="flow" style="border-color:{color}">{flow}</div><div class="rules" style="margin-top:12px"><div class="rule"><b style="color:{color}">진입</b>{entry}</div><div class="rule"><b style="color:{color}">손절</b>{stop}</div><div class="rule"><b style="color:{color}">분할익절</b>{take}</div></div></div><div class="type-cat-wrap"><img src="{cat}" alt="{name} 안내 고양이"><span class="type-token">{key}</span></div></section>'
-    trs=[]
-    for i,r in enumerate(rows):
-        targets=r.get("targets") or []; plan=plan_of(r); charts=r.get("charts") or {}; tags=pre_rally_tags(charts.get("day") or []); levels=[(r.get("stop"),"#ff667e","손절")]+[(x,color,"진입") for x in r.get("entry",[]) if isinstance(x,(int,float))]
-        if key == "H": levels=[(r.get("h_zone_low"),"#ff9b50","매물대 하단"),(r.get("h_zone_high"),"#ff9b50","매물대 상단")]
-        missing=remaining_condition(r)
-        if key.startswith("P") and len(charts.get("day") or []) >= 20:
-            day=charts["day"]; levels=[(max(float(x[2]) for x in day[-21:-1]) if len(day)>=21 else max(float(x[2]) for x in day[-20:]),"#ffc86a","직전 20봉 고점"),(min(float(x[3]) for x in day[-7:]),"#6ab7ff","최근 7봉 저점")]
+    guide=f'<section class="panel tc-hero" style="--accent:{color}"><div class="tc-shape">{type_cards.shape(key,color)}<small>예시 모양{"" if key.startswith("P") else " · 노란 점이 노리는 자리"}</small></div><div><h2 style="color:{color}">{title}</h2><p class="tc-flow">{flow}</p><dl><div><dt>진입</dt><dd>{entry}</dd></div><div><dt>손절</dt><dd>{stop}</dd></div><div><dt>분할익절</dt><dd>{take}</dd></div></dl></div><img src="{cat}" alt=""></section>'
+    cards=[]
+    for r in rows:
+        plan=plan_of(r); tags=pre_rally_tags((r.get("charts") or {}).get("day") or []); missing=remaining_condition(r)
         f2_position = f' · 매물대 {fmt(r.get("f2_zone_position"))} ({fmt(r.get("f2_zone_position_pct"))}%)' if key == "F" and r.get("f_stage") == "F2" else ""
         stage_line = f'<br><b>D형 생애주기</b> · {fmt(r.get("d_stage"))} {fmt(r.get("d_stage_label"))}<br><b>단계 근거</b> · {fmt(r.get("d_stage_reason"))}' if key == "D" else f'<br><b>차트 진행상태</b> · {fmt(r.get("f_stage"))} {fmt(r.get("f_stage_label"))}{f2_position}<br><b>글로벌 매물대</b> · {fmt((r.get("global_zone") or {}).get("lower"))} ~ {fmt((r.get("global_zone") or {}).get("upper"))} USDT' if key == "F" else f'<br><b>G형 특성</b> · 아랫동네에서 올라와 오늘 완성 일봉이 윗박스 하단을 처음 장악<br><b>장악일</b> · {fmt(r.get("g_reclaim_date"))}<br><b>윗박스 하단</b> · {fmt(r.get("g_supply_low"))} <b>· 장악봉 아랫꼬리</b> · {fmt(r.get("g_wick_support"))}<br><b>윗박스 상단</b> · {fmt(r.get("g_supply_high"))}<br><b>박스 진입 깊이</b> · {fmt(r.get("g_close_depth_pct"))}%<br><b>상단까지 여유</b> · {fmt(r.get("g_room_to_top_pct"))}%' if key == "G" else f'<br><b>매물대</b> · {fmt(r.get("h_zone_low"))} ~ {fmt(r.get("h_zone_high"))}<br><b>확정 종가</b> · {fmt(r.get("analysis_close"))}<br><b>상단 위 경과</b> · {fmt(r.get("h_breakout_age"))}일 · <b>상단 대비</b> +{fmt(r.get("h_distance_pct"))}%<br><b>판정</b> · {fmt(r.get("status"))}' if key == "H" else ""
-        detail=f'<div class="expand-grid"><div><div class="chart-title">일봉 <small>큰 추세</small></div><div class="chart">{chart_svg(charts.get("day",[]),600,190,levels)}</div></div><div><div class="chart-title">4시간봉 <small>진입 흐름</small></div><div class="chart">{chart_svg(charts.get("4h",[]),600,190,levels)}</div></div></div><div class="reason"><b>포착 이유</b> · {fmt(r.get("reason"))}<br><b>현재 행동</b> · {fmt(r.get("action"))}<br><b>판단 이유</b> · {fmt(plan.get("reason"))}{stage_line}<br><b>남은 조건</b> · {fmt(plan.get("remain") or missing)}</div><div class="target-strip"><span class="target-chip">진입 {fmt(r.get("entry"))}</span>{plan_chip("평균 진입",plan.get("average_entry"))}<span class="target-chip">손절 {fmt(r.get("stop"))}</span><span class="target-chip">1차 {fmt(plan.get("target1"))}</span>{plan_chip("2차",plan.get("target2"))}{plan_chip("확장",plan.get("extension"))}<span class="target-chip">{rr_text(r)}</span></div><p class="help-note">세부 차트와 실제 진입 여부는 업비트에서 확인</p>'
+        extra=" · ".join(f"<b>{label}</b> {fmt(value)}" for label,value in (("평균 진입",plan.get("average_entry")),("2차 목표",plan.get("target2")),("확장",plan.get("extension")),("점수",r.get("score"))) if value not in (None,"",[]))
+        detail=f'<div class="reason"><b>포착 이유</b> · {fmt(r.get("reason"))}<br><b>판단 이유</b> · {fmt(plan.get("reason"))}{stage_line}<br><b>진입거리</b> · {dist_text(r)}<br>{extra}</div><p class="help-note">세부 차트와 실제 진입 여부는 업비트에서 확인</p>'
         f_badge_position = f' · {fmt(r.get("f2_zone_position"))}' if r.get("f_stage") == "F2" and r.get("f2_zone_position") else ""
-        stage_badge = f'<span class="badge">{fmt(r.get("d_stage"))} · {fmt(r.get("d_stage_label"))}</span><br>' if key == "D" else f'<span class="badge">{fmt(r.get("f_stage"))} · {fmt(r.get("f_stage_label"))}{f_badge_position}</span><br>' if key == "F" else f'<span class="badge">{fmt(r.get("status"))}</span><br>' if key == "G" else f'<span class="badge">{fmt(r.get("status"))} · 상단 {fmt(r.get("h_zone_high"))} · 이격 {fmt(r.get("h_distance_pct"))}%</span><br>' if key == "H" else ""
-        if key.startswith("P"): stage_badge=f'<span class="badge">기존 {fmt(r.get("type"))}형</span> '
+        stage = f'{fmt(r.get("d_stage"))} · {fmt(r.get("d_stage_label"))}' if r.get("d_stage") else f'{fmt(r.get("f_stage"))} · {fmt(r.get("f_stage_label"))}{f_badge_position}' if r.get("f_stage") else fmt(r.get("status") or r.get("stage")) if key in "GH" else ""
+        if key.startswith("P"): stage=f'{fmt(r.get("type"))}형'
+        shapes=" ".join(html.escape(tag) for tag in tags if tag not in ("자료 부족","P0",key))
         search_text = " ".join(str(r.get(field) or "") for field in ("market", "name", "english_name", "symbol", "base_asset"))
-        trs.append(f'<tr class="row-click" data-stage="{fmt(r.get("d_stage"))}" data-action="{fmt(r.get("action"))}" data-search="{html.escape(search_text, quote=True)}" onclick="toggleRow({i})"><td><button class="star" data-market="{fmt(r.get("market"))}" onclick="event.stopPropagation();togglePin(\'{fmt(r.get("market"))}\',this)">☆</button></td><td><b>{fmt(r.get("market"))}</b><span class="scan-coin-name">{fmt(r.get("name"))}</span></td><td>{stage_badge}{p_badges(tags)}<br>{action_cell(r)}</td><td>{fmt(r.get("score"))}</td><td>{fmt(r.get("price"))}<br><small class="sub">{dist_text(r)}</small></td><td>{fmt(r.get("entry"))}{sub_line(("평균",plan.get("average_entry")))}</td><td>{fmt(r.get("stop"))}</td><td>{fmt(targets[0] if targets else None)}{sub_line(("2차",plan.get("target2")),("확장",plan.get("extension")))}</td><td>{rr_text(r)}</td></tr><tr id="detail{i}" class="expand"><td colspan="9">{detail}</td></tr>')
-    filter_values = ["전체","D0","D1","D2","D3","D4","D-W","D-F"] if key == "D" else ["전체","진입 검토","확인 대기","진입가 대기","추격 금지"]
-    buttons=''.join(f'<button class="filter {"active" if a=="전체" else ""}" onclick="filterAction(\'{a}\',this)">{a}</button>' for a in filter_values)
+        cards.append(type_cards.card(r,key,stage,shapes,fmt(plan.get("remain") or missing),detail,bool(gate),html.escape(search_text,quote=True)))
+    if key == "D":
+        labels={r.get("d_stage"):r.get("d_stage_label") for r in rows if r.get("d_stage")}
+        filter_values=[(k,f"{k} {fmt(labels[k])}",sum(r.get("d_stage")==k for r in rows)) for k in sorted(labels,key=lambda k:D_STAGE_ORDER.get(k,9))]
+    else:
+        filter_values=[(k,fmt(k),sum(r.get("action")==k for r in rows)) for k in dict.fromkeys(r.get("action") for r in rows)]
+    buttons=''.join(f'<button class="filter {"active" if value=="전체" else ""}" data-value="{html.escape(value,quote=True)}" onclick="filterAction(this.dataset.value,this)">{label} {count}</button>' for value,label,count in [("전체","전체",len(rows)),*filter_values])
     if key.startswith("P"):
         buttons+='<button class="filter" id="showAllTypeRows" onclick="showAllTypeRows(this)">유형 전체</button>'
-    table=f'<section class="panel" style="--accent:{color}"><div class="toolbar"><div class="filters" id="actionFilters">{buttons}</div><div><button class="filter" onclick="expandAll(true)">모두 펼치기</button> <button class="filter" onclick="expandAll(false)">모두 접기</button></div></div>{pattern_action_guide()}<div class="search-bar"><input id="typeCoinSearch" type="search" inputmode="search" aria-label="유형별 종목 검색" placeholder="한글 종목명 또는 심볼 검색 (예: 리플, XRP)"><span id="typeSearchCount" aria-live="polite"></span></div><div id="typeSearchEmpty" class="empty" hidden>검색 조건에 맞는 종목이 없습니다.</div><div class="table-wrap"><table class="data-table" id="typeTable"><thead><tr><th>관심</th><th>종목</th><th>현재판단·남은 조건</th><th>점수</th><th>현재가·진입거리</th><th>진입</th><th>손절</th><th>1차 목표</th><th>손익비</th></tr></thead><tbody>{"".join(trs) or "<tr><td colspan=9 class=empty>이번 기준봉 후보 없음</td></tr>"}</tbody></table></div></section>'
+    frames='<div class="tc-switch" role="group" aria-label="차트 종류"><button type="button" class="active" aria-pressed="true" onclick="setFrame(\'day\',this)">일봉</button><button type="button" aria-pressed="false" onclick="setFrame(\'4h\',this)">4시간봉</button></div>'
+    tools=f'<section class="panel tc-tools" style="--accent:{color}"><div class="toolbar"><div class="filters" id="actionFilters">{buttons}</div><div class="search-bar"><input id="typeCoinSearch" type="search" inputmode="search" aria-label="유형별 종목 검색" placeholder="종목 검색 (리플, XRP)"><span id="typeSearchCount" aria-live="polite"></span></div>{frames}</div></section><div id="typeSearchEmpty" class="empty" hidden>검색 조건에 맞는 종목이 없습니다.</div>'
+    table=f'{tools}<section class="tc-grid" id="typeTable">{"".join(cards) or "<div class=empty>이번 기준봉 후보 없음</div>"}</section>{pattern_action_guide()}{type_cards.DIALOG}'
     script='''<script id="typeSearchScript">
 let selectedAction="전체",typeShowAll=TYPE_SHOW_ALL;
-function typeRows(){return Array.from(document.querySelectorAll("#typeTable tr.row-click"))}
-function toggleRow(i){document.getElementById("detail"+i).classList.toggle("open")}
-function expandAll(open){typeRows().forEach(r=>{const d=r.nextElementSibling;d.classList.toggle("open",open&&r.style.display!=="none")})}
+function typeRows(){return Array.from(document.querySelectorAll("#typeTable .tc-card"))}
 function applyTypeFilters(){
  const q=(document.getElementById("typeCoinSearch").value||"").trim().toUpperCase();let matching=0,visible=0;
  typeRows().forEach(r=>{
@@ -527,9 +532,9 @@ function applyTypeFilters(){
   const searchOk=!q||(r.dataset.search||"").toUpperCase().includes(q);
   const matches=actionOk&&searchOk;
   if(matches)matching++;
-  const show=matches&&(typeShowAll||!!q||matching<=6),d=r.nextElementSibling;
-  r.style.display=show?"":"none";d.style.display=show?"":"none";
-  if(!show)d.classList.remove("open");else visible++;
+  const show=matches&&(typeShowAll||!!q||matching<=6);
+  r.style.display=show?"":"none";
+  if(show)visible++;
  });
  document.getElementById("typeSearchCount").textContent=visible+"개 표시 / "+typeRows().length+"개 전체";
  document.getElementById("typeSearchEmpty").hidden=visible>0||typeRows().length===0;
@@ -538,7 +543,7 @@ function filterAction(a,b){selectedAction=a;document.querySelectorAll("#actionFi
 function showAllTypeRows(b){typeShowAll=true;b.classList.add("active");applyTypeFilters()}
 document.addEventListener("DOMContentLoaded",()=>{document.getElementById("typeCoinSearch").addEventListener("input",applyTypeFilters);applyTypeFilters()});
 </script>'''.replace("TYPE_SHOW_ALL", "false" if key.startswith("P") else "true")
-    return shell(name,intro+guide+table+script,snapshot,f"type_{key.lower()}")
+    return shell(name,intro+guide+table+type_cards.SCRIPT+script,snapshot,f"type_{key.lower()}")
 
 
 def training_scenario_svg(kind):

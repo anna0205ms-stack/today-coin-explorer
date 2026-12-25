@@ -32,7 +32,7 @@ def test_type_search_indexes_names_and_escapes_attributes():
     assert 'data-action="확인 대기"' in page
 
 
-def test_search_filter_composition_and_hidden_details_in_javascript():
+def test_search_filter_composition_in_javascript():
     node = shutil.which("node")
     if not node:
         pytest.skip("Node required for generated JavaScript behavior")
@@ -41,20 +41,18 @@ def test_search_filter_composition_and_hidden_details_in_javascript():
     harness = r'''
 const assert=require('assert');
 const makeClass=()=>({values:new Set(),toggle(k,v){if(v)this.values.add(k);else this.values.delete(k)},remove(k){this.values.delete(k)},add(k){this.values.add(k)}});
-const rows=Array.from({length:8},(_,i)=>({dataset:{stage:'D1',action:i===7?'진입 검토':'확인 대기',search:i===7?'KRW-XRP 리플 XRP':'KRW-COIN'+i},style:{},classList:makeClass(),nextElementSibling:{style:{},classList:makeClass()}}));
+const rows=Array.from({length:8},(_,i)=>({dataset:{stage:'D1',action:i===7?'진입 검토':'확인 대기',search:i===7?'KRW-XRP 리플 XRP':'KRW-COIN'+i},style:{},classList:makeClass()}));
 const input={value:'',addEventListener(){}};
 const count={textContent:''},empty={hidden:true};
-const document={querySelectorAll(q){return q==='#typeTable tr.row-click'?rows:[]},getElementById(id){return {typeCoinSearch:input,typeSearchCount:count,typeSearchEmpty:empty}[id]},addEventListener(e,f){f()}};
+const document={querySelectorAll(q){return q==='#typeTable .tc-card'?rows:[]},getElementById(id){return {typeCoinSearch:input,typeSearchCount:count,typeSearchEmpty:empty}[id]},addEventListener(e,f){f()}};
 '''
     checks = r'''
 assert.equal(rows.filter(r=>r.style.display!=='none').length,6);
 input.value='  xRp  ';applyTypeFilters();
 assert.equal(rows[7].style.display,'');assert.equal(count.textContent,'1개 표시 / 8개 전체');
-expandAll(true);assert(rows[7].nextElementSibling.classList.values.has('open'));
-assert(!rows[0].nextElementSibling.classList.values.has('open'));
+assert.equal(rows[0].style.display,'none');
 filterAction('확인 대기',{classList:makeClass()});
 assert.equal(count.textContent,'0개 표시 / 8개 전체');assert.equal(empty.hidden,false);
-assert(!rows[7].nextElementSibling.classList.values.has('open'));
 input.value='리플';filterAction('전체',{classList:makeClass()});
 assert.equal(count.textContent,'1개 표시 / 8개 전체');
 input.value='';applyTypeFilters();showAllTypeRows({classList:makeClass()});
