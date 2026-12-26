@@ -119,7 +119,7 @@ ${v?.why ? `<p>${esc(v.why)}</p>` : ''}${note.length ? `<ul class="my-note">${no
     stamp();
   }
   const clock = t => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
-  function stamp() { const el = root?.querySelector('.my-when'); if (el && list) el.textContent = oju ? `${new Date(list.at).getUTCMonth() + 1}/${new Date(list.at).getUTCDate()} ${at === 'us' ? '미국 ' : ''}장 마감 가격 기준. 하루에 한 번 바뀌어요${Date.now() - list.at > 6 * DAY ? ' (오래됨)' : ''}` : `가격 ${liveAt ? `${clock(liveAt)} 지금 가격` : '마지막 4시간봉 마감 가격'} · 판정 ${md(list.at)} ${clock(list.at)} 마감 봉 기준${Date.now() - list.at > 9 * 36e5 ? ' (오래됨)' : ''}`; }
+  function stamp() { const el = root?.querySelector('.my-when'); if (el && list) el.textContent = oju ? `${new Date(list.at).getUTCMonth() + 1}/${new Date(list.at).getUTCDate()} ${at === 'us' ? '미국 장 마감' : '정규장(오후 3시 30분) 마감'} 가격 기준. 하루에 한 번 바뀌어요${Date.now() - list.at > 6 * DAY ? ' (오래됨)' : ''}` : `가격 ${liveAt ? `${clock(liveAt)} 지금 가격` : '마지막 4시간봉 마감 가격'} · 판정 ${md(list.at)} ${clock(list.at)} 마감 봉 기준${Date.now() - list.at > 9 * 36e5 ? ' (오래됨)' : ''}`; }
   let shown = [];
   function results(q, box, skip) {
     if (!q.trim()) { box.innerHTML = ''; shown = []; return; }

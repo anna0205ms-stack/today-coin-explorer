@@ -10,6 +10,7 @@ import { centerState } from './center.mjs';
 import { DAY, SET, judge, supportOf } from './judge.mjs';
 import { pool } from './guide.mjs';
 import { pack, slim } from './coins.mjs';
+import { closesOf, fix } from './krx_close.mjs';
 
 export const LONG = 600;           // 판정에 쓰는 일봉 수. 거름망(oju_support.mjs)과 같은 길이
 const SHOW = 120;                  // 화면에 주는 일봉 수. 그림(80개)과 20일선, 30일 변화에 충분하다
@@ -66,18 +67,21 @@ export async function run(market, out, now = Date.now(), limit = Infinity) {
   const us = market === 'us', dir = path.join(out, market), max = closedDay(us, now); fs.mkdirSync(path.join(dir, 'd'), { recursive: true });
   const index = Object.fromEntries(await Promise.all((us ? [['나스닥', '.IXIC']] : [['코스피', 'KOSPI'], ['코스닥', 'KOSDAQ']]).map(async ([k, id]) => [k, us ? await usBars(id, max, 'index') : await krBars(id, max)])));
   const last = Math.max(...Object.values(index).map(b => b.at(-1)?.t ?? 0)); if (now - last > 12 * DAY) throw new Error('지수 일봉이 오래됨');
-  if (read(path.join(dir, 'list.json'), {}).at === last && limit === Infinity) return { day: ymd(last), skip: '이미 이날 것까지 있음' };
+  const had = read(path.join(dir, 'list.json'), {}); // regular이 없는 국장 자료는 시간외 가격이 섞인 옛것이라 새로 만든다
+  if (had.at === last && (us || had.regular) && limit === Infinity) return { day: ymd(last), skip: '이미 이날 것까지 있음' };
   const code = Object.fromEntries(Object.entries(index).map(([k, b]) => [k, centerState(analyze(b.slice(-SET.days))).code])), ix = m => us ? '나스닥' : code[m] ? m : '코스피';
   const list = (await names(us)).slice(0, limit); if (list.length < Math.min(limit, 2000)) throw new Error(`상장 목록이 너무 짧음: ${list.length}`);
+  const symbol = c => `${c.k}.${c.m === '코스닥' ? 'KQ' : 'KS'}`, closes = us ? new Map() : await closesOf(list.map(symbol), now);
+  if (!us && closes.size < list.length * 0.8) console.log(`::warning::정규장 마감 가격을 받지 못한 종목이 많음: ${list.length - closes.size}/${list.length}`);
   const got = await pool(list, 10, async c => {
     const f = path.join(dir, 'd', fileOf(c.k)); if (us && c.v < MIN_US * (fs.existsSync(f) ? 0.1 : 1)) return { ...c, none: true };
-    const day = us ? await usBars(c.id, last) : await krBars(c.k, last); if (!day.length) return { ...c, none: true };
+    const day = us ? await usBars(c.id, last) : fix(await krBars(c.k, last), closes.get(symbol(c))); if (!day.length) return { ...c, none: true };
     const v = verdictOf(day, code[ix(c.m)], ix(c.m)); write(f, { v, b: pack(day.slice(-SHOW)) });
     return { ...c, p: day.at(-1).c, r: day.length > 1 ? +((day.at(-1).c / day.at(-2).c - 1) * 100).toFixed(2) : c.r, s: v.verdict };
   });
   const bad = got.filter(x => x.error); if (bad.length > got.length * 0.1) throw new Error(`시세를 못 받은 종목이 많음: ${bad.length}/${got.length} ${bad[0].error}`);
   // 한 줄: [코드, 이름, 시장, 마감 가격, 하루 변화 %, 판정(차트가 없으면 빈칸), 영어 이름]
-  write(path.join(dir, 'list.json'), { at: last, made: now, light: code, rows: got.map(c => [c.k, c.n, c.m, c.p, c.r, c.s ?? '', ...(c.e ? [c.e] : [])]) });
+  write(path.join(dir, 'list.json'), { at: last, made: now, regular: closes.size >= list.length * 0.8, light: code, rows: got.map(c => [c.k, c.n, c.m, c.p, c.r, c.s ?? '', ...(c.e ? [c.e] : [])]) });
   const live = new Set(got.filter(c => !c.none).map(c => fileOf(c.k))); if (limit === Infinity) for (const f of fs.readdirSync(path.join(dir, 'd'))) if (!live.has(f)) fs.unlinkSync(path.join(dir, 'd', f)); // 상장폐지됐거나 거래가 거의 없는 종목
   return { n: got.length, chart: live.size, day: ymd(last), code, bad: bad.map(x => `${x.k} ${x.error}`) };
 }

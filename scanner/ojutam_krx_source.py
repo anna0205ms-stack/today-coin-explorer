@@ -86,8 +86,9 @@ def _normalize_snapshot(raw: pd.DataFrame) -> pd.DataFrame:
     if missing:
         raise RuntimeError(f"listing 스냅샷 필수 컬럼 누락: {sorted(missing)}")
     df = raw.copy()
-    df["Code"] = df["Code"].astype(str).str.extract(r"(\d+)", expand=False)
-    df = df[df["Code"].notna()].copy()
+    # 글자가 섞인 코드(00680K 같은 우선주)는 뺀다. 숫자만 뽑으면 보통주 코드와 같아져 남의 가격이 들어간다.
+    df["Code"] = df["Code"].astype(str).str.strip()
+    df = df[df["Code"].str.fullmatch(r"\d{1,6}")].copy()
     df["Code"] = df["Code"].str.zfill(6)
     df["Name"] = df["Name"].astype(str).str.strip()
     df["Market"] = df["Market"].astype(str).str.upper()

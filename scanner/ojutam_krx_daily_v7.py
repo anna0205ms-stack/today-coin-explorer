@@ -1,5 +1,6 @@
 from pathlib import Path
 import re
+import krx_close
 import ojutam_krx_daily as app
 import ojutam_krx_daily_v6 as v6
 import ojutam_session as session
@@ -138,7 +139,11 @@ def generate(universe, buckets, date):
     v6.generate(universe, buckets, date)
     us = str(universe.Market.iloc[0]).upper() == 'NASDAQ'
     previous = session_root / 'outputs' / 'ojutam' / ('us/prices.json' if us else 'prices.json')
-    session.write_prices(Path('outputs/ojutam/prices.json'), previous, app.SCAN_FRAMES, {} if us else session.krx_listing_frames(), date)
+    extra = {} if us else session.krx_listing_frames()
+    session.write_prices(Path('outputs/ojutam/prices.json'), previous, app.SCAN_FRAMES, extra, date)
+    if not us:
+        markets = {c: f.attrs.get('market') for c, f in extra.items()} | {str(r.Code): str(r.Market) for r in universe.itertuples()}
+        krx_close.patch(Path('outputs/ojutam/prices.json'), markets)
     patch_scan_inline()
     validate_chart_script()
     make_type_list_pages()

@@ -4,6 +4,11 @@ name: OJUTAM All Stocks Data
 # 하루에 만 개가 바뀌므로 main에 쌓지 않고 stock-data 자리에 마지막 것만 덮어쓴다.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scanner/guide/krx_close.mjs"
+      - "scanner/guide/stocks.mjs"
   schedule:
     - cron: "37 7 * * 1-5"   # KST 16:37 국장 마감 뒤
     - cron: "3 10 * * 1-5"   # KST 19:03 재확인

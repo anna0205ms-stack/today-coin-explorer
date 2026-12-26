@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { closedDay, fileOf, naverBars, verdictOf } from '../scanner/guide/stocks.mjs';
 import { movesAt, pack, search, stock, unpack } from '../scanner/guide/my.mjs';
+import { closesOf, fix, span } from '../scanner/guide/krx_close.mjs';
 const D = 864e5, day = (y, m, d) => Date.UTC(y, m - 1, d);
 
 test('장이 끝나기 전에는 오늘 봉을 쓰지 않는다', () => {
@@ -29,3 +30,10 @@ test('주식 판정에는 비트코인이라는 말이 없고, 거의 안 움직
   assert.equal(verdictOf(b.map(x => ({ ...x, o: 100, h: 100.1, l: 100, c: 100 })), 'up', '코스피').verdict, 'peg');
 });
 test('파일 이름에 못 쓰는 글자를 바꾼다', () => assert.equal(fileOf('BRK/B'), 'BRK_B.json'));
+test('국장 종가를 정규장 마감 가격으로 바로잡는다', async () => {
+  const b = [[2026, 9, 11, 100], [2026, 9, 14, 104], [2026, 9, 15, 99]].map(([y, m, d, c]) => ({ t: day(y, m, d), o: 100, h: 105, l: 95, c }));
+  const reply = { spark: { result: [{ symbol: 'A.KS', response: [{ timestamp: [Date.parse('2026-09-14T09:00:00+09:00') / 1000, Date.parse('2026-09-15T15:30:00+09:00') / 1000], indicators: { quote: [{ close: [103, 106] }] } }] }] } };
+  const got = await closesOf(['A.KS'], day(2026, 12, 26), async () => ({ ok: true, json: async () => reply }));
+  const out = fix(b, got.get('A.KS')); assert.deepEqual(out.map(x => x.c), [100, 103, 106]); assert.equal(out[2].h, 106);
+  assert.equal(fix(b, undefined), b); assert.equal(fix(b, new Map([[b[1].t, 52], [b[2].t, 49]])), b); assert.equal(span(day(2026, 12, 26)), '6mo');
+});

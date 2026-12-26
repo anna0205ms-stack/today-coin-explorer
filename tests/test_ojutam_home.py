@@ -5,17 +5,46 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scanner"))
+import krx_close
 import ojutam_krx_daily as app
+import ojutam_krx_source as krx_source
 import ojutam_home as home
 import ojutam_skin
 import ojutam_session as session
 import release_footer
 import oco_home
+
+
+class RegularCloseTests(unittest.TestCase):
+    BARS = [["20260911", 100, 105, 95, 100, 1], ["20260914", 100, 105, 95, 104, 1], ["20260915", 100, 105, 95, 99, 1]]
+
+    def test_after_hours_close_becomes_regular_close(self):
+        got = krx_close.fix(self.BARS, {"20260911": 90, "20260914": 103, "20260915": 106})
+        self.assertEqual([b[4] for b in got], [100, 103, 106])
+        self.assertEqual(got[2][2], 106)
+
+    def test_other_price_scale_is_left_alone(self):
+        self.assertEqual(krx_close.fix(self.BARS, {"20260914": 52, "20260915": 49}), self.BARS)
+        self.assertEqual(krx_close.fix(self.BARS, {}), self.BARS)
+
+    def test_tracking_prices_are_corrected(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "prices.json"
+            path.write_text(json.dumps({"market_date": "2026-09-15", "prices": {"000001": [["2026-09-15", 105, 95, 99]], "000002": [["2026-09-15", 9, 7, 8]]}}))
+            with mock.patch.object(krx_close, "fetch", return_value={"000001.KQ": {"20260915": 100}}):
+                krx_close.patch(path, {"000001": "KOSDAQ"})
+            self.assertEqual(json.loads(path.read_text())["prices"], {"000001": [["2026-09-15", 105, 95, 100]], "000002": [["2026-09-15", 9, 7, 8]]})
+
+    def test_preferred_share_does_not_take_common_share_code(self):
+        raw = pd.DataFrame({"Code": ["00680K", "000680"], "Name": ["가", "나"], "Market": "KOSPI", "Marcap": 1, "Amount": 1, "Close": [8800, 2430]})
+        got = krx_source._normalize_snapshot(raw)
+        self.assertEqual(list(zip(got.Code, got.Close)), [("000680", 2430)])
 
 
 class SessionTests(unittest.TestCase):

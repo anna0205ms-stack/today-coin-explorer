@@ -16,6 +16,8 @@ from pathlib import Path
 import pandas as pd
 import requests
 
+import krx_close
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "outputs" / "ojutam"
 PAPER = ROOT / "history" / "ojutam_paper.json"
@@ -144,6 +146,7 @@ def vote(start: str, end: str, dip: list | None = None) -> dict | None:
         begin = (datetime.strptime(start, "%Y%m%d") - timedelta(days=620)).strftime("%Y%m%d")
         index = [r for r in fetch_bars("KOSPI", begin, end) if r[0] <= end]
         funds = {k: [r for r in fetch_bars(code, start, end) if r[0] <= end] for k, (code, _) in ojutam_money.FUNDS.items()}
+        funds = {k: krx_close.regular({code: funds[k]}, {})[code] for k, (code, _) in ojutam_money.FUNDS.items()}
         return ojutam_money.money(index, *ojutam_money.fetch_us(begin, end), funds, start, dip)
     except Exception as e:
         print("OJUTAM money skipped:", e)
@@ -161,6 +164,7 @@ def build() -> None:
         raise RuntimeError("지수 일봉을 받지 못했습니다")
     last = index["KOSPI"][-1][0]
     snap, _ = fetch_listing_any()
+    market = dict(zip(snap.Code, snap.Market))
     snap = snap[~snap.Name.str.contains(EXCLUDE_PATTERN)].sort_values("Amount", ascending=False)
     snap = snap[snap.Amount >= 5e8]  # 하루만 거래가 준 종목까지 넉넉히 받고, 20일 중앙값 30억은 아래에서 거른다
     paper = json.loads(PAPER.read_text(encoding="utf-8")) if PAPER.exists() else {"start": last, "signals": {}}
@@ -172,6 +176,7 @@ def build() -> None:
     empty = sum(not b for b in bars.values())
     if empty > len(codes) * .1:
         raise RuntimeError(f"일봉을 못 받은 종목이 너무 많습니다: {empty}/{len(codes)}")
+    bars = krx_close.regular(bars, market)
     info = snap.set_index("Code")[["Name", "Market"]].to_dict("index")
     table = pd.DataFrame({c: f for c in snap.Code if (f := factors(bars[c], last))}).T.astype(float)
     table["s"] = strength(table)

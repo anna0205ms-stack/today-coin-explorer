@@ -30,6 +30,8 @@ def krx_listing_frames(min_marcap: float = 100_000_000_000) -> dict:
     q = snapshot[(snapshot["Marcap"] >= min_marcap) & (snapshot["Low"] > 0)]
     index = [pd.Timestamp(day)]
     frames = {str(r.Code): pd.DataFrame({"High": [float(r.High)], "Low": [float(r.Low)], "Close": [float(r.Close)]}, index=index) for r in q.itertuples()}
+    for r in q.itertuples():
+        frames[str(r.Code)].attrs["market"] = str(r.Market)
     return {c: f for c, f in frames.items() if not drop_open_session(f, "Asia/Seoul", "16:00").empty}
 
 
