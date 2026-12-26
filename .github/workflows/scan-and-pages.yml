@@ -116,6 +116,7 @@ jobs:
           python scanner/bitcoin_regime.py
           python scanner/global_market_data.py
           node scanner/guide/guide.mjs || echo "길라잡이 건너뜀(9시간이 지나면 신호등이 판단 보류로 바뀝니다)"
+          timeout 420 node scanner/guide/coins.mjs up || echo "모든 코인 목록 건너뜀(지난 목록으로 배포됩니다)"
           python scanner/market_regime.py
           python scanner/btc_scenario.py
           python scanner/upbit_market_breadth.py

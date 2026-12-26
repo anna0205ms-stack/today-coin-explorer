@@ -1,7 +1,7 @@
 // 박스 그림: 최근 일봉 80개와 고점, 매도존, 매수점, 저점, 20일선, 틀린 가격.
 export const show = x => x == null ? '-' : x >= 1000 ? Math.round(x).toLocaleString('en-US') : String(+x.toPrecision(x >= 1 ? 4 : 3));
 export function picture(name, day, v) {
-  const W = 440, H = 270, R = 98, T = 10, B = 20, b = day.slice(-80), n = b.length; if (n < 5) return '';
+  const W = 440, H = 270, T = 10, B = 20, b = day.slice(-80), n = b.length; if (n < 5) return '';
   const bx = v.box, lines = [];
   if (bx) {
     lines.push([bx.top, bx.ended || bx.top !== v.half ? '고점' : '절반 팔기', '#ff7468'], [bx.bottom, '저점', '#4df5ae']);
@@ -11,7 +11,9 @@ export function picture(name, day, v) {
   const sp = v.sup && v.sup.kind !== '박스 저점' && v.sup.top >= v.price * 0.8 ? v.sup : null; if (sp) lines.push([sp.top, '지지선', '#66cbff']);
   if (v.half != null && v.half !== bx?.top && v.half <= v.price * 1.4) lines.push([v.half, '절반 팔기', '#ff7468']);
   if (v.line != null) lines.push([v.line, '20일선', '#ff9f43']);
+  if (v.mine != null && v.mine > v.price * 0.6 && v.mine < v.price * 1.6) lines.push([v.mine, '산 가격', '#ffffff']);
   lines.push([v.price, '지금', '#ffd23f']);
+  const wide = s => [...s].reduce((a, c) => a + (c > '~' ? 10.4 : c >= '0' && c <= '9' ? 6.7 : 3), 0), R = Math.max(98, Math.ceil(Math.max(...lines.map(([p, t]) => wide(`${t} ${show(p)}`))) + 10)); // 가격이 길면 글자 자리를 넓힌다
   let lo = Math.min(...b.map(x => x.l), ...lines.map(x => x[0])), hi = Math.max(...b.map(x => x.h), ...lines.map(x => x[0]));
   const g = (hi - lo) * 0.03; lo -= g; hi += g;
   const y = p => +(T + (hi - p) / (hi - lo) * (H - T - B)).toFixed(1), step = (W - R) / n, x = i => +((i + 0.5) * step).toFixed(1), w = Math.max(1.5, step * 0.64);

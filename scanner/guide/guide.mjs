@@ -23,7 +23,7 @@ export function look(day, h4, code, memo) {
   return judge(day.slice(-SET.days), h4, code, h4.length ? supportOf(day.slice(-SET.long), h4.at(-1).c, memo) : null);
 }
 
-async function pool(items, n, f) { const out = []; let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await f(items[k]).catch(e => ({ ...items[k], error: String(e.message ?? e) })); } })); return out; }
+export async function pool(items, n, f) { const out = []; let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await f(items[k]).catch(e => ({ ...items[k], error: String(e.message ?? e) })); } })); return out; }
 
 export async function live(now = Date.now()) {
   const [bd, bh] = await Promise.all([binance('BTCUSDT', 'day', SET.long, now), binance('BTCUSDT', 'h4', 300, now)]);

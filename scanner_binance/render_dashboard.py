@@ -218,6 +218,7 @@ def binanceize(page: str) -> str:
         ("업비트에서", "BINANCE에서"),
         ("업비트", "BINANCE"),
         ('src="assets/', 'src="../assets/'),
+        ('src="coins/', 'src="../coins/'),
         ('href="index.html">메인 대시보드', f'href="{HOME}">메인 대시보드'),
     ]
     for old, new in replacements:

@@ -1,0 +1,56 @@
+name: OJUTAM All Stocks Data
+
+# 오주탐 '내 종목'에서 찾는 모든 상장 종목의 이름, 마감 가격, 일봉, 판정.
+# 하루에 만 개가 바뀌므로 main에 쌓지 않고 stock-data 자리에 마지막 것만 덮어쓴다.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "37 7 * * 1-5"   # KST 16:37 국장 마감 뒤
+    - cron: "3 10 * * 1-5"   # KST 19:03 재확인
+    - cron: "43 23 * * 1-5"  # KST 08:43 미장 마감 뒤
+    - cron: "11 2 * * 2-6"   # KST 11:11 미장 재확인
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ojutam-stocks
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bring the last data
+        run: |
+          mkdir -p "$RUNNER_TEMP/data"
+          if git fetch --depth 1 origin stock-data; then git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/data"; fi
+      - name: Korean stocks
+        id: kr
+        continue-on-error: true
+        run: timeout 900 node scanner/guide/stocks.mjs kr "$RUNNER_TEMP/data"
+      - name: US stocks
+        id: us
+        continue-on-error: true
+        run: timeout 900 node scanner/guide/stocks.mjs us "$RUNNER_TEMP/data"
+      - name: Replace stock-data with the latest copy
+        # 한 시장이 실패해도 그 시장의 지난 자료는 남고 다른 시장만 새로 바뀐다.
+        run: |
+          set -e
+          remote=$(git remote get-url origin)
+          auth=$(git config --get http.https://github.com/.extraheader)
+          cd "$RUNNER_TEMP/data"
+          test -f kr/list.json && test -f us/list.json
+          git init -q -b stock-data
+          git config user.name "OJUTAM Scanner"
+          git config user.email "ojutam-scanner@users.noreply.github.com"
+          git add -A
+          git commit -q -m "stocks: $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')"
+          git -c http.https://github.com/.extraheader="$auth" push -q -f "$remote" HEAD:stock-data
+      - name: 실패 알림
+        if: steps.kr.outcome == 'failure' || steps.us.outcome == 'failure'
+        run: |
+          echo "::error::국장=${{ steps.kr.outcome }} 미장=${{ steps.us.outcome }}"
+          exit 1

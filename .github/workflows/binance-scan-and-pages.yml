@@ -87,6 +87,7 @@ jobs:
       - name: Render BINANCE dashboard
         if: steps.guard.outputs.should_run == 'true'
         run: |
+          timeout 240 node scanner/guide/coins.mjs bn || echo "모든 코인 목록 건너뜀(지난 목록으로 배포됩니다)"
           python scanner_binance/render_dashboard.py
           python scanner/market_dashboard_v4.py
           python scanner/dashboard_asset_inliner.py

@@ -23,6 +23,9 @@ on:
       - "scanner/ojutam_money.js"
       - "scanner/ojutam_trade_logic.py"
       - "scanner/ojutam_trade_tracker_ui.py"
+      - "scanner/ojutam_my.py"
+      - "scanner/guide/my.mjs"
+      - "scanner/guide/my.css"
       - "scanner/ojutam_trade_tracker_chart.py"
       - "scanner/add_explorer_switch.py"
       - "scanner/release_footer.py"
@@ -82,6 +85,7 @@ jobs:
         run: |
           python scanner/ojutam_home.py
           python scanner/ojutam_trade_tracker_ui.py
+          python scanner/ojutam_my.py
           python scanner/ojutam_trade_tracker_chart.py
           python scanner/add_explorer_switch.py
           python scanner/add_ojutam_market_switch.py
@@ -113,6 +117,7 @@ jobs:
           grep -q '손절' outputs/ojutam/trade_tracker_chart.js
           grep -q 'TP1' outputs/ojutam/trade_tracker_chart.js
           grep -q 'TP2' outputs/ojutam/trade_tracker_chart.js
+          for p in outputs/ojutam outputs/ojutam/us; do grep -q 'id="myCoins"' $p/watchlist.html; grep -q 'id="myFind"' $p/scan.html; done
           grep -q 'US100' outputs/ojutam/us/index.html
           grep -q 'DXY' outputs/ojutam/us/index.html
           python - <<'PY'

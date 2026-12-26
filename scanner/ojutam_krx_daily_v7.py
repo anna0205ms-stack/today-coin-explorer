@@ -68,7 +68,7 @@ def patch_scan_inline():
     text = text.replace('KRX 일봉 스캐너 정상 · 분봉 미사용 · <b>종목을 누르면 차트 상세</b>', 'KRX 일봉 스캐너 정상 · 분봉 미사용 · <b>종목을 누르면 아래에서 상세 펼침</b>')
     text = text.replace('<section id="scanSummary" class="scan-summary">', '<div id="pScopeControls" hidden><button class="tab" onclick="showAllPatternRows()">유형 전체 보기</button><span class="sub">P유형은 기존 A~G 후보의 완성 일봉 형태입니다. 기본 6개만 먼저 표시합니다.</span></div><section id="pExamples" class="panel" hidden></section><section id="scanSummary" class="scan-summary">', 1)
     text = text.replace('</head>', '<style>.p-example-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.p-example-chart{height:190px;width:100%}#pScopeControls{margin:10px 0 14px}#pScopeControls[hidden],#pExamples[hidden]{display:none}@media(max-width:760px){.p-example-grid{grid-template-columns:1fr}}</style></head>', 1)
-    text = re.sub(r'scan_v6\.js(?:\?[^"\']*)?', 'scan_v6.js?v=20261225-past1', text)
+    text = re.sub(r'scan_v6\.js(?:\?[^"\']*)?', 'scan_v6.js?v=20261226-find1', text)
     p.write_text(text, encoding='utf-8')
 
 

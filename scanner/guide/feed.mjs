@@ -1,7 +1,7 @@
 // 공개 시세만 받는다. 열쇠나 로그인이 필요 없다. 마감된 봉만 돌려준다.
 import { DAY, H4 } from './judge.mjs';
 const nap = ms => new Promise(r => setTimeout(r, ms));
-async function get(url) {
+export async function get(url) {
   for (let k = 0; ; k++) {
     try {
       const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
@@ -23,8 +23,8 @@ export async function binance(symbol, tf, count, now = Date.now()) {
   }
   return out.filter(x => x.t + LEN[tf] <= now).slice(-count);
 }
-let turn = Promise.resolve(); // 업비트는 초당 요청 수가 정해져 있어 한 줄로 세운다
-const paced = f => { const p = turn.then(f); turn = p.catch(() => {}).then(() => nap(130)); return p; };
+let turn = Promise.resolve(); // 업비트는 초당 요청 수가 정해져 있어 0.13초 간격으로 하나씩 시작한다
+const paced = f => { const p = turn.then(f); turn = turn.then(() => nap(130)); return p; };
 export async function upbit(market, tf, count, now = Date.now()) {
   let out = [], to = '';
   while (out.length < count) {
