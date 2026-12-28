@@ -1,52 +1,54 @@
 [
   {
-    "market": "KRW-SAHARA",
-    "status": "선매수감시",
-    "d_stage": "D2",
-    "d_stage_label": "하단 리테스트 확인",
-    "d_stage_reason": "하단 재탈환선 리테스트 후 4시간봉 종가 방어",
-    "score": 5,
+    "market": "KRW-HOME",
+    "status": "준비",
+    "d_stage": "D3",
+    "d_stage_label": "상단 돌파·확장",
+    "d_stage_reason": "상단선 위 4시간봉 종가 안착",
+    "score": 3,
     "checks": {
-      "장기하락": true,
+      "장기하락": false,
       "베이스압축": false,
       "거래량시동": true,
       "하단선재탈환": false,
       "4H리테스트": true,
-      "4H재압축": true,
+      "4H재압축": false,
       "상단선접근": true
     },
-    "level_source": "auto",
-    "lower_reclaim_level": 6.195,
-    "upper_break_level": 6.6906,
+    "level_source": "fallback",
+    "lower_reclaim_level": 13.64,
+    "upper_break_level": 14.88,
     "base_days": 20,
-    "base_low": 4.46,
-    "base_high": 5.91,
-    "base_width_pct": 32.51,
-    "prior_decline_pct": 117.94,
-    "impulse_volume_multiple": 60.94,
-    "four_hour_retest_low": 5.66,
-    "four_hour_compression_pct": 15.72,
-    "last_completed_4h_close": 6.23,
+    "base_low": 3.95,
+    "base_high": 12.4,
+    "base_width_pct": 213.92,
+    "prior_decline_pct": 0.0,
+    "impulse_volume_multiple": 11.7,
+    "four_hour_retest_low": 12.4,
+    "four_hour_compression_pct": 38.84,
+    "last_completed_4h_close": 15.8,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
-      6.6906,
-      6.790959
+      14.88,
+      15.1032
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 6.195,
-    "hard_stop": 5.5751,
+    "body_invalidation": 13.64,
+    "hard_stop": 12.214,
     "targets": [
-      6.6906,
-      6.991677,
-      11.3
+      14.88,
+      15.5496,
+      19.437
     ],
-    "first_target_rr": 0.8,
+    "first_target_rr": 0.87,
     "missing_conditions": [
+      "장기하락",
       "베이스압축",
-      "하단선재탈환"
+      "하단선재탈환",
+      "4H재압축"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-HYPER",
@@ -73,9 +75,9 @@
     "base_width_pct": 19.64,
     "prior_decline_pct": 118.82,
     "impulse_volume_multiple": 34.02,
-    "four_hour_retest_low": 42.6,
-    "four_hour_compression_pct": 12.29,
-    "last_completed_4h_close": 45.1,
+    "four_hour_retest_low": 43.4,
+    "four_hour_compression_pct": 14.89,
+    "last_completed_4h_close": 47.5,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       55.566,
@@ -83,23 +85,23 @@
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
     "body_invalidation": 51.45,
-    "hard_stop": 41.961,
+    "hard_stop": 42.749,
     "targets": [
       55.566,
       58.06647,
       93.0
     ],
-    "first_target_rr": 0.43,
+    "first_target_rr": 0.47,
     "missing_conditions": [
       "하단선재탈환",
       "4H리테스트",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
-    "market": "KRW-HUNT",
+    "market": "KRW-CTC",
     "status": "준비",
     "d_stage": "D0",
     "d_stage_label": "바닥 압축 관찰",
@@ -115,39 +117,90 @@
       "상단선접근": false
     },
     "level_source": "auto",
-    "lower_reclaim_level": 121.0,
-    "upper_break_level": 130.68,
+    "lower_reclaim_level": 107.0,
+    "upper_break_level": 115.56,
     "base_days": 20,
-    "base_low": 73.5,
-    "base_high": 117.0,
-    "base_width_pct": 59.18,
-    "prior_decline_pct": 32.28,
-    "impulse_volume_multiple": 6.4,
-    "four_hour_retest_low": 86.1,
-    "four_hour_compression_pct": 12.2,
-    "last_completed_4h_close": 87.2,
+    "base_low": 65.7,
+    "base_high": 101.0,
+    "base_width_pct": 53.73,
+    "prior_decline_pct": 70.37,
+    "impulse_volume_multiple": 59.74,
+    "four_hour_retest_low": 79.6,
+    "four_hour_compression_pct": 16.21,
+    "last_completed_4h_close": 87.6,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
-      130.68,
-      132.6402
+      115.56,
+      117.2934
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 121.0,
-    "hard_stop": 84.8085,
+    "body_invalidation": 107.0,
+    "hard_stop": 78.406,
     "targets": [
-      130.68,
-      136.5606,
-      170.70075
+      115.56,
+      120.7602,
+      150.95025
     ],
-    "first_target_rr": 0.27,
+    "first_target_rr": 0.3,
     "missing_conditions": [
       "베이스압축",
       "하단선재탈환",
       "4H리테스트",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-CASHCAT",
+    "status": "준비",
+    "d_stage": "D0",
+    "d_stage_label": "바닥 압축 관찰",
+    "d_stage_reason": "재탈환 전 단계",
+    "score": 3,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": false,
+      "거래량시동": true,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": true,
+      "상단선접근": false
+    },
+    "level_source": "auto",
+    "lower_reclaim_level": 96.8,
+    "upper_break_level": 104.544,
+    "base_days": 20,
+    "base_low": 56.0,
+    "base_high": 79.4,
+    "base_width_pct": 41.79,
+    "prior_decline_pct": 136.34,
+    "impulse_volume_multiple": 5.48,
+    "four_hour_retest_low": 61.2,
+    "four_hour_compression_pct": 17.32,
+    "last_completed_4h_close": 63.2,
+    "aggressive_entry_zone": [],
+    "confirmation_entry_zone": [
+      104.544,
+      106.11216
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 96.8,
+    "hard_stop": 60.282,
+    "targets": [
+      104.544,
+      109.24848,
+      160.0
+    ],
+    "first_target_rr": 0.21,
+    "missing_conditions": [
+      "베이스압축",
+      "하단선재탈환",
+      "4H리테스트",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-RLUSD",
@@ -197,8 +250,8 @@
       "4H리테스트",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-POD",
@@ -225,9 +278,9 @@
     "base_width_pct": 37.88,
     "prior_decline_pct": 119.91,
     "impulse_volume_multiple": 41.61,
-    "four_hour_retest_low": 417.0,
-    "four_hour_compression_pct": 16.67,
-    "last_completed_4h_close": 419.0,
+    "four_hour_retest_low": 419.0,
+    "four_hour_compression_pct": 16.11,
+    "last_completed_4h_close": 451.0,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       564.84,
@@ -235,29 +288,335 @@
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
     "body_invalidation": 523.0,
-    "hard_stop": 410.745,
+    "hard_stop": 412.715,
     "targets": [
       564.84,
       590.2578,
       939.0
     ],
-    "first_target_rr": 0.37,
+    "first_target_rr": 0.38,
     "missing_conditions": [
       "베이스압축",
       "하단선재탈환",
       "4H리테스트",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
-    "market": "KRW-PROM",
-    "status": "제외",
+    "market": "KRW-CAP",
+    "status": "준비",
     "d_stage": "D0",
     "d_stage_label": "바닥 압축 관찰",
     "d_stage_reason": "재탈환 전 단계",
-    "score": 2,
+    "score": 3,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": false,
+      "거래량시동": true,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": true,
+      "상단선접근": false
+    },
+    "level_source": "fallback",
+    "lower_reclaim_level": 215.6,
+    "upper_break_level": 235.2,
+    "base_days": 20,
+    "base_low": 103.0,
+    "base_high": 196.0,
+    "base_width_pct": 90.29,
+    "prior_decline_pct": 19.06,
+    "impulse_volume_multiple": 5.53,
+    "four_hour_retest_low": 127.0,
+    "four_hour_compression_pct": 11.02,
+    "last_completed_4h_close": 133.0,
+    "aggressive_entry_zone": [],
+    "confirmation_entry_zone": [
+      235.2,
+      238.728
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 215.6,
+    "hard_stop": 125.095,
+    "targets": [
+      235.2,
+      245.784,
+      307.23
+    ],
+    "first_target_rr": 0.22,
+    "missing_conditions": [
+      "베이스압축",
+      "하단선재탈환",
+      "4H리테스트",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-XRP",
+    "status": "준비",
+    "d_stage": "D0",
+    "d_stage_label": "바닥 압축 관찰",
+    "d_stage_reason": "재탈환 전 단계",
+    "score": 3,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": true,
+      "거래량시동": false,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": true,
+      "상단선접근": false
+    },
+    "level_source": "auto",
+    "lower_reclaim_level": 1249.0,
+    "upper_break_level": 1348.92,
+    "base_days": 20,
+    "base_low": 971.0,
+    "base_high": 1119.0,
+    "base_width_pct": 15.24,
+    "prior_decline_pct": 72.25,
+    "impulse_volume_multiple": 1.13,
+    "four_hour_retest_low": 1030.0,
+    "four_hour_compression_pct": 5.53,
+    "last_completed_4h_close": 1032.0,
+    "aggressive_entry_zone": [],
+    "confirmation_entry_zone": [
+      1348.92,
+      1369.1538
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 1249.0,
+    "hard_stop": 1014.55,
+    "targets": [
+      1348.92,
+      1409.6214,
+      1800.0
+    ],
+    "first_target_rr": 0.43,
+    "missing_conditions": [
+      "거래량시동",
+      "하단선재탈환",
+      "4H리테스트",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-CFG",
+    "status": "준비",
+    "d_stage": "D0",
+    "d_stage_label": "바닥 압축 관찰",
+    "d_stage_reason": "재탈환 전 단계",
+    "score": 3,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": false,
+      "거래량시동": true,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": true,
+      "상단선접근": false
+    },
+    "level_source": "auto",
+    "lower_reclaim_level": 115.0,
+    "upper_break_level": 124.2,
+    "base_days": 20,
+    "base_low": 49.9,
+    "base_high": 110.0,
+    "base_width_pct": 120.44,
+    "prior_decline_pct": 90.12,
+    "impulse_volume_multiple": 11.71,
+    "four_hour_retest_low": 75.6,
+    "four_hour_compression_pct": 9.79,
+    "last_completed_4h_close": 77.5,
+    "aggressive_entry_zone": [],
+    "confirmation_entry_zone": [
+      124.2,
+      126.063
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 115.0,
+    "hard_stop": 74.466,
+    "targets": [
+      124.2,
+      129.789,
+      162.23625
+    ],
+    "first_target_rr": 0.23,
+    "missing_conditions": [
+      "베이스압축",
+      "하단선재탈환",
+      "4H리테스트",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-SOL",
+    "status": "준비",
+    "d_stage": "D0",
+    "d_stage_label": "바닥 압축 관찰",
+    "d_stage_reason": "재탈환 전 단계",
+    "score": 3,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": true,
+      "거래량시동": false,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": true,
+      "상단선접근": false
+    },
+    "level_source": "auto",
+    "lower_reclaim_level": 93500.0,
+    "upper_break_level": 100980.0,
+    "base_days": 20,
+    "base_low": 73150.0,
+    "base_high": 86200.0,
+    "base_width_pct": 17.84,
+    "prior_decline_pct": 74.71,
+    "impulse_volume_multiple": 0.83,
+    "four_hour_retest_low": 78250.0,
+    "four_hour_compression_pct": 5.18,
+    "last_completed_4h_close": 78850.0,
+    "aggressive_entry_zone": [],
+    "confirmation_entry_zone": [
+      100980.0,
+      102494.7
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 93500.0,
+    "hard_stop": 77076.25,
+    "targets": [
+      100980.0,
+      105524.1,
+      139200.0
+    ],
+    "first_target_rr": 0.46,
+    "missing_conditions": [
+      "거래량시동",
+      "하단선재탈환",
+      "4H리테스트",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-CHIP",
+    "status": "준비",
+    "d_stage": "D0",
+    "d_stage_label": "바닥 압축 관찰",
+    "d_stage_reason": "재탈환 전 단계",
+    "score": 3,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": false,
+      "거래량시동": true,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": true,
+      "상단선접근": false
+    },
+    "level_source": "auto",
+    "lower_reclaim_level": 34.6,
+    "upper_break_level": 37.368,
+    "base_days": 20,
+    "base_low": 21.6,
+    "base_high": 33.3,
+    "base_width_pct": 54.17,
+    "prior_decline_pct": 180.51,
+    "impulse_volume_multiple": 7.15,
+    "four_hour_retest_low": 25.9,
+    "four_hour_compression_pct": 9.45,
+    "last_completed_4h_close": 27.5,
+    "aggressive_entry_zone": [],
+    "confirmation_entry_zone": [
+      37.368,
+      37.92852
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 34.6,
+    "hard_stop": 25.5115,
+    "targets": [
+      37.368,
+      39.04956,
+      77.0
+    ],
+    "first_target_rr": 0.3,
+    "missing_conditions": [
+      "베이스압축",
+      "하단선재탈환",
+      "4H리테스트",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-SUI",
+    "status": "준비",
+    "d_stage": "D0",
+    "d_stage_label": "바닥 압축 관찰",
+    "d_stage_reason": "재탈환 전 단계",
+    "score": 3,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": true,
+      "거래량시동": false,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": true,
+      "상단선접근": false
+    },
+    "level_source": "auto",
+    "lower_reclaim_level": 890.5,
+    "upper_break_level": 961.74,
+    "base_days": 20,
+    "base_low": 707.0,
+    "base_high": 846.0,
+    "base_width_pct": 19.66,
+    "prior_decline_pct": 66.26,
+    "impulse_volume_multiple": 1.03,
+    "four_hour_retest_low": 731.0,
+    "four_hour_compression_pct": 6.02,
+    "last_completed_4h_close": 736.0,
+    "aggressive_entry_zone": [],
+    "confirmation_entry_zone": [
+      961.74,
+      976.1661
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 890.5,
+    "hard_stop": 720.035,
+    "targets": [
+      961.74,
+      1005.0183,
+      1291.0
+    ],
+    "first_target_rr": 0.42,
+    "missing_conditions": [
+      "거래량시동",
+      "하단선재탈환",
+      "4H리테스트",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-HOLO",
+    "status": "준비",
+    "d_stage": "D0",
+    "d_stage_label": "바닥 압축 관찰",
+    "d_stage_reason": "재탈환 전 단계",
+    "score": 3,
     "checks": {
       "장기하락": true,
       "베이스압축": false,
@@ -265,95 +624,42 @@
       "하단선재탈환": false,
       "4H리테스트": false,
       "4H재압축": false,
-      "상단선접근": false
+      "상단선접근": true
     },
     "level_source": "auto",
-    "lower_reclaim_level": 7365.0,
-    "upper_break_level": 7954.2,
+    "lower_reclaim_level": 52.4,
+    "upper_break_level": 56.592,
     "base_days": 20,
-    "base_low": 4758.0,
-    "base_high": 7085.0,
-    "base_width_pct": 48.91,
-    "prior_decline_pct": 62.12,
-    "impulse_volume_multiple": 13.47,
-    "four_hour_retest_low": 5635.0,
-    "four_hour_compression_pct": 5.59,
-    "last_completed_4h_close": 5700.0,
+    "base_low": 38.2,
+    "base_high": 50.3,
+    "base_width_pct": 31.68,
+    "prior_decline_pct": 83.5,
+    "impulse_volume_multiple": 58.74,
+    "four_hour_retest_low": 45.8,
+    "four_hour_compression_pct": 39.06,
+    "last_completed_4h_close": 52.2,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
-      7954.2,
-      8073.513
+      56.592,
+      57.44088
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 7365.0,
-    "hard_stop": 5550.475,
+    "body_invalidation": 52.4,
+    "hard_stop": 45.113,
     "targets": [
-      7954.2,
-      8312.139,
-      10390.17375
+      56.592,
+      59.13864,
+      81.2
     ],
-    "first_target_rr": 0.32,
+    "first_target_rr": 0.58,
     "missing_conditions": [
       "베이스압축",
       "하단선재탈환",
       "4H리테스트",
-      "4H재압축",
-      "상단선접근"
+      "4H재압축"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-META2",
-    "status": "제외",
-    "d_stage": "D0",
-    "d_stage_label": "바닥 압축 관찰",
-    "d_stage_reason": "재탈환 전 단계",
-    "score": 2,
-    "checks": {
-      "장기하락": true,
-      "베이스압축": false,
-      "거래량시동": true,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "auto",
-    "lower_reclaim_level": 4839.0,
-    "upper_break_level": 5226.12,
-    "base_days": 20,
-    "base_low": 2232.0,
-    "base_high": 4648.0,
-    "base_width_pct": 108.24,
-    "prior_decline_pct": 97.53,
-    "impulse_volume_multiple": 60.56,
-    "four_hour_retest_low": 3062.0,
-    "four_hour_compression_pct": 31.71,
-    "last_completed_4h_close": 3376.0,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      5226.12,
-      5304.5118
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 4839.0,
-    "hard_stop": 3016.07,
-    "targets": [
-      5226.12,
-      5461.2954,
-      6826.61925
-    ],
-    "first_target_rr": 0.21,
-    "missing_conditions": [
-      "베이스압축",
-      "하단선재탈환",
-      "4H리테스트",
-      "4H재압축",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-TRAC",
@@ -380,9 +686,9 @@
     "base_width_pct": 63.33,
     "prior_decline_pct": 63.29,
     "impulse_volume_multiple": 41.36,
-    "four_hour_retest_low": 289.0,
-    "four_hour_compression_pct": 23.88,
-    "last_completed_4h_close": 293.0,
+    "four_hour_retest_low": 285.0,
+    "four_hour_compression_pct": 25.61,
+    "last_completed_4h_close": 287.0,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       445.5,
@@ -390,13 +696,13 @@
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
     "body_invalidation": 412.5,
-    "hard_stop": 284.665,
+    "hard_stop": 280.725,
     "targets": [
       445.5,
       465.5475,
       581.934375
     ],
-    "first_target_rr": 0.26,
+    "first_target_rr": 0.25,
     "missing_conditions": [
       "베이스압축",
       "하단선재탈환",
@@ -404,8 +710,112 @@
       "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-META2",
+    "status": "제외",
+    "d_stage": "D0",
+    "d_stage_label": "바닥 압축 관찰",
+    "d_stage_reason": "재탈환 전 단계",
+    "score": 2,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": false,
+      "거래량시동": true,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": false,
+      "상단선접근": false
+    },
+    "level_source": "auto",
+    "lower_reclaim_level": 4839.0,
+    "upper_break_level": 5226.12,
+    "base_days": 20,
+    "base_low": 2232.0,
+    "base_high": 4648.0,
+    "base_width_pct": 108.24,
+    "prior_decline_pct": 97.53,
+    "impulse_volume_multiple": 60.56,
+    "four_hour_retest_low": 3313.0,
+    "four_hour_compression_pct": 31.71,
+    "last_completed_4h_close": 3434.0,
+    "aggressive_entry_zone": [],
+    "confirmation_entry_zone": [
+      5226.12,
+      5304.5118
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 4839.0,
+    "hard_stop": 3263.305,
+    "targets": [
+      5226.12,
+      5461.2954,
+      6826.61925
+    ],
+    "first_target_rr": 0.25,
+    "missing_conditions": [
+      "베이스압축",
+      "하단선재탈환",
+      "4H리테스트",
+      "4H재압축",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-WLFI",
+    "status": "제외",
+    "d_stage": "D0",
+    "d_stage_label": "바닥 압축 관찰",
+    "d_stage_reason": "재탈환 전 단계",
+    "score": 2,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": false,
+      "거래량시동": false,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": true,
+      "상단선접근": false
+    },
+    "level_source": "auto",
+    "lower_reclaim_level": 17.65,
+    "upper_break_level": 19.062,
+    "base_days": 20,
+    "base_low": 7.91,
+    "base_high": 11.9,
+    "base_width_pct": 50.44,
+    "prior_decline_pct": 627.92,
+    "impulse_volume_multiple": 0.59,
+    "four_hour_retest_low": 8.36,
+    "four_hour_compression_pct": 7.06,
+    "last_completed_4h_close": 8.39,
+    "aggressive_entry_zone": [],
+    "confirmation_entry_zone": [
+      19.062,
+      19.34793
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 17.65,
+    "hard_stop": 8.2346,
+    "targets": [
+      19.062,
+      19.91979,
+      72.1
+    ],
+    "first_target_rr": 0.15,
+    "missing_conditions": [
+      "베이스압축",
+      "거래량시동",
+      "하단선재탈환",
+      "4H리테스트",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-USDT",
@@ -456,8 +866,8 @@
       "4H리테스트",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-UP2",
@@ -484,9 +894,9 @@
     "base_width_pct": 69.38,
     "prior_decline_pct": 113.28,
     "impulse_volume_multiple": 41.93,
-    "four_hour_retest_low": 51.5,
-    "four_hour_compression_pct": 23.11,
-    "last_completed_4h_close": 51.9,
+    "four_hour_retest_low": 51.0,
+    "four_hour_compression_pct": 24.31,
+    "last_completed_4h_close": 51.6,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       71.064,
@@ -494,13 +904,13 @@
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
     "body_invalidation": 65.8,
-    "hard_stop": 50.7275,
+    "hard_stop": 50.235,
     "targets": [
       71.064,
       81.4,
       106.0
     ],
-    "first_target_rr": 0.35,
+    "first_target_rr": 0.34,
     "missing_conditions": [
       "베이스압축",
       "하단선재탈환",
@@ -508,8 +918,112 @@
       "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-DOGE",
+    "status": "제외",
+    "d_stage": "D0",
+    "d_stage_label": "바닥 압축 관찰",
+    "d_stage_reason": "재탈환 전 단계",
+    "score": 2,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": false,
+      "거래량시동": false,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": true,
+      "상단선접근": false
+    },
+    "level_source": "auto",
+    "lower_reclaim_level": 75.2,
+    "upper_break_level": 81.216,
+    "base_days": 20,
+    "base_low": 57.8,
+    "base_high": 70.9,
+    "base_width_pct": 22.66,
+    "prior_decline_pct": 69.39,
+    "impulse_volume_multiple": 1.15,
+    "four_hour_retest_low": 62.9,
+    "four_hour_compression_pct": 5.09,
+    "last_completed_4h_close": 63.3,
+    "aggressive_entry_zone": [],
+    "confirmation_entry_zone": [
+      81.216,
+      82.43424
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 75.2,
+    "hard_stop": 61.9565,
+    "targets": [
+      81.216,
+      84.87072,
+      109.0
+    ],
+    "first_target_rr": 0.45,
+    "missing_conditions": [
+      "베이스압축",
+      "거래량시동",
+      "하단선재탈환",
+      "4H리테스트",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-WLD",
+    "status": "제외",
+    "d_stage": "D0",
+    "d_stage_label": "바닥 압축 관찰",
+    "d_stage_reason": "재탈환 전 단계",
+    "score": 2,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": false,
+      "거래량시동": false,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": true,
+      "상단선접근": false
+    },
+    "level_source": "auto",
+    "lower_reclaim_level": 403.0,
+    "upper_break_level": 435.24,
+    "base_days": 20,
+    "base_low": 242.0,
+    "base_high": 370.0,
+    "base_width_pct": 52.89,
+    "prior_decline_pct": 98.37,
+    "impulse_volume_multiple": 1.12,
+    "four_hour_retest_low": 321.0,
+    "four_hour_compression_pct": 6.85,
+    "last_completed_4h_close": 324.0,
+    "aggressive_entry_zone": [],
+    "confirmation_entry_zone": [
+      435.24,
+      441.7686
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 403.0,
+    "hard_stop": 316.185,
+    "targets": [
+      435.24,
+      454.8258,
+      607.0
+    ],
+    "first_target_rr": 0.37,
+    "missing_conditions": [
+      "베이스압축",
+      "거래량시동",
+      "하단선재탈환",
+      "4H리테스트",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-B3",
@@ -536,9 +1050,9 @@
     "base_width_pct": 27.63,
     "prior_decline_pct": 109.88,
     "impulse_volume_multiple": 18.79,
-    "four_hour_retest_low": 0.475,
+    "four_hour_retest_low": 0.473,
     "four_hour_compression_pct": 18.6,
-    "last_completed_4h_close": 0.481,
+    "last_completed_4h_close": 0.487,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       0.62748,
@@ -546,13 +1060,13 @@
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
     "body_invalidation": 0.581,
-    "hard_stop": 0.467875,
+    "hard_stop": 0.465905,
     "targets": [
       0.62748,
       0.6557166,
       1.02
     ],
-    "first_target_rr": 0.41,
+    "first_target_rr": 0.4,
     "missing_conditions": [
       "베이스압축",
       "하단선재탈환",
@@ -560,8 +1074,60 @@
       "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-PIEVERSE",
+    "status": "제외",
+    "d_stage": "D0",
+    "d_stage_label": "바닥 압축 관찰",
+    "d_stage_reason": "재탈환 전 단계",
+    "score": 2,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": false,
+      "거래량시동": false,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": true,
+      "상단선접근": false
+    },
+    "level_source": "fallback",
+    "lower_reclaim_level": 7738.5,
+    "upper_break_level": 8442.0,
+    "base_days": 20,
+    "base_low": 3632.0,
+    "base_high": 7035.0,
+    "base_width_pct": 93.69,
+    "prior_decline_pct": 37.43,
+    "impulse_volume_multiple": 2.52,
+    "four_hour_retest_low": 5950.0,
+    "four_hour_compression_pct": 4.71,
+    "last_completed_4h_close": 6115.0,
+    "aggressive_entry_zone": [],
+    "confirmation_entry_zone": [
+      8442.0,
+      8568.63
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 7738.5,
+    "hard_stop": 5860.75,
+    "targets": [
+      8442.0,
+      8821.89,
+      11027.3625
+    ],
+    "first_target_rr": 0.37,
+    "missing_conditions": [
+      "베이스압축",
+      "거래량시동",
+      "하단선재탈환",
+      "4H리테스트",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-AHT",
@@ -588,9 +1154,9 @@
     "base_width_pct": 148.05,
     "prior_decline_pct": 29.99,
     "impulse_volume_multiple": 27.39,
-    "four_hour_retest_low": 0.67,
+    "four_hour_retest_low": 0.671,
     "four_hour_compression_pct": 21.34,
-    "last_completed_4h_close": 0.693,
+    "last_completed_4h_close": 0.683,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       1.7712,
@@ -598,7 +1164,7 @@
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
     "body_invalidation": 1.64,
-    "hard_stop": 0.65995,
+    "hard_stop": 0.660935,
     "targets": [
       1.7712,
       1.850904,
@@ -612,11 +1178,11 @@
       "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
-    "market": "KRW-CASHCAT",
+    "market": "KRW-NEAR",
     "status": "제외",
     "d_stage": "D0",
     "d_stage_label": "바닥 압축 관찰",
@@ -625,206 +1191,50 @@
     "checks": {
       "장기하락": true,
       "베이스압축": false,
-      "거래량시동": true,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "auto",
-    "lower_reclaim_level": 96.8,
-    "upper_break_level": 104.544,
-    "base_days": 20,
-    "base_low": 56.0,
-    "base_high": 79.4,
-    "base_width_pct": 41.79,
-    "prior_decline_pct": 136.34,
-    "impulse_volume_multiple": 5.48,
-    "four_hour_retest_low": 61.9,
-    "four_hour_compression_pct": 15.99,
-    "last_completed_4h_close": 62.4,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      104.544,
-      106.11216
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 96.8,
-    "hard_stop": 60.9715,
-    "targets": [
-      104.544,
-      109.24848,
-      160.0
-    ],
-    "first_target_rr": 0.22,
-    "missing_conditions": [
-      "베이스압축",
-      "하단선재탈환",
-      "4H리테스트",
-      "4H재압축",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-POKT",
-    "status": "제외",
-    "d_stage": "D0",
-    "d_stage_label": "바닥 압축 관찰",
-    "d_stage_reason": "재탈환 전 단계",
-    "score": 2,
-    "checks": {
-      "장기하락": true,
-      "베이스압축": false,
-      "거래량시동": true,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "auto",
-    "lower_reclaim_level": 7.03,
-    "upper_break_level": 7.5924,
-    "base_days": 20,
-    "base_low": 4.8,
-    "base_high": 6.48,
-    "base_width_pct": 35.0,
-    "prior_decline_pct": 215.6,
-    "impulse_volume_multiple": 70.91,
-    "four_hour_retest_low": 5.79,
-    "four_hour_compression_pct": 11.23,
-    "last_completed_4h_close": 5.86,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      7.5924,
-      7.706286
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 7.03,
-    "hard_stop": 5.70315,
-    "targets": [
-      7.5924,
-      7.934058,
-      17.8
-    ],
-    "first_target_rr": 0.42,
-    "missing_conditions": [
-      "베이스압축",
-      "하단선재탈환",
-      "4H리테스트",
-      "4H재압축",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-CAP",
-    "status": "제외",
-    "d_stage": "D0",
-    "d_stage_label": "바닥 압축 관찰",
-    "d_stage_reason": "재탈환 전 단계",
-    "score": 2,
-    "checks": {
-      "장기하락": true,
-      "베이스압축": false,
-      "거래량시동": true,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "fallback",
-    "lower_reclaim_level": 215.6,
-    "upper_break_level": 235.2,
-    "base_days": 20,
-    "base_low": 103.0,
-    "base_high": 196.0,
-    "base_width_pct": 90.29,
-    "prior_decline_pct": 19.06,
-    "impulse_volume_multiple": 5.53,
-    "four_hour_retest_low": 128.0,
-    "four_hour_compression_pct": 12.5,
-    "last_completed_4h_close": 129.0,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      235.2,
-      238.728
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 215.6,
-    "hard_stop": 126.08,
-    "targets": [
-      235.2,
-      245.784,
-      307.23
-    ],
-    "first_target_rr": 0.22,
-    "missing_conditions": [
-      "베이스압축",
-      "하단선재탈환",
-      "4H리테스트",
-      "4H재압축",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-XRP",
-    "status": "제외",
-    "d_stage": "D0",
-    "d_stage_label": "바닥 압축 관찰",
-    "d_stage_reason": "재탈환 전 단계",
-    "score": 2,
-    "checks": {
-      "장기하락": true,
-      "베이스압축": true,
       "거래량시동": false,
       "하단선재탈환": false,
       "4H리테스트": false,
-      "4H재압축": false,
+      "4H재압축": true,
       "상단선접근": false
     },
     "level_source": "auto",
-    "lower_reclaim_level": 1249.0,
-    "upper_break_level": 1348.92,
+    "lower_reclaim_level": 4312.0,
+    "upper_break_level": 4656.96,
     "base_days": 20,
-    "base_low": 971.0,
-    "base_high": 1119.0,
-    "base_width_pct": 15.24,
-    "prior_decline_pct": 72.25,
-    "impulse_volume_multiple": 1.13,
-    "four_hour_retest_low": 1030.0,
-    "four_hour_compression_pct": 5.83,
-    "last_completed_4h_close": 1034.0,
+    "base_low": 2753.0,
+    "base_high": 4153.0,
+    "base_width_pct": 50.85,
+    "prior_decline_pct": 86.79,
+    "impulse_volume_multiple": 0.65,
+    "four_hour_retest_low": 2791.0,
+    "four_hour_compression_pct": 8.17,
+    "last_completed_4h_close": 2851.0,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
-      1348.92,
-      1369.1538
+      4656.96,
+      4726.8144
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 1249.0,
-    "hard_stop": 1014.55,
+    "body_invalidation": 4312.0,
+    "hard_stop": 2749.135,
     "targets": [
-      1348.92,
-      1409.6214,
-      1800.0
+      4656.96,
+      4866.5232,
+      6450.0
     ],
-    "first_target_rr": 0.43,
+    "first_target_rr": 0.22,
     "missing_conditions": [
+      "베이스압축",
       "거래량시동",
       "하단선재탈환",
       "4H리테스트",
-      "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
-    "market": "KRW-CFG",
+    "market": "KRW-ETH",
     "status": "제외",
     "d_stage": "D0",
     "d_stage_label": "바닥 압축 관찰",
@@ -833,47 +1243,255 @@
     "checks": {
       "장기하락": true,
       "베이스압축": false,
-      "거래량시동": true,
+      "거래량시동": false,
       "하단선재탈환": false,
       "4H리테스트": false,
-      "4H재압축": false,
+      "4H재압축": true,
       "상단선접근": false
     },
     "level_source": "auto",
-    "lower_reclaim_level": 115.0,
-    "upper_break_level": 124.2,
+    "lower_reclaim_level": 2242000.0,
+    "upper_break_level": 2421360.0,
     "base_days": 20,
-    "base_low": 49.9,
-    "base_high": 110.0,
-    "base_width_pct": 120.44,
-    "prior_decline_pct": 90.12,
-    "impulse_volume_multiple": 11.71,
-    "four_hour_retest_low": 75.6,
-    "four_hour_compression_pct": 9.79,
-    "last_completed_4h_close": 77.3,
+    "base_low": 1744000.0,
+    "base_high": 2160000.0,
+    "base_width_pct": 23.85,
+    "prior_decline_pct": 68.65,
+    "impulse_volume_multiple": 1.11,
+    "four_hour_retest_low": 2051000.0,
+    "four_hour_compression_pct": 5.66,
+    "last_completed_4h_close": 2061000.0,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
-      124.2,
-      126.063
+      2421360.0,
+      2457680.4
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 115.0,
-    "hard_stop": 74.466,
+    "body_invalidation": 2242000.0,
+    "hard_stop": 2020235.0,
     "targets": [
-      124.2,
-      129.789,
-      162.23625
+      2421360.0,
+      2530321.2,
+      3292000.0
     ],
-    "first_target_rr": 0.23,
+    "first_target_rr": 0.81,
     "missing_conditions": [
       "베이스압축",
+      "거래량시동",
       "하단선재탈환",
       "4H리테스트",
-      "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-XLM",
+    "status": "제외",
+    "d_stage": "D0",
+    "d_stage_label": "바닥 압축 관찰",
+    "d_stage_reason": "재탈환 전 단계",
+    "score": 2,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": false,
+      "거래량시동": false,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": true,
+      "상단선접근": false
+    },
+    "level_source": "auto",
+    "lower_reclaim_level": 181.0,
+    "upper_break_level": 195.48,
+    "base_days": 20,
+    "base_low": 139.0,
+    "base_high": 174.0,
+    "base_width_pct": 25.18,
+    "prior_decline_pct": 50.16,
+    "impulse_volume_multiple": 0.94,
+    "four_hour_retest_low": 148.0,
+    "four_hour_compression_pct": 5.41,
+    "last_completed_4h_close": 149.0,
+    "aggressive_entry_zone": [],
+    "confirmation_entry_zone": [
+      195.48,
+      198.4122
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 181.0,
+    "hard_stop": 145.78,
+    "targets": [
+      195.48,
+      204.2766,
+      255.34575
+    ],
+    "first_target_rr": 0.41,
+    "missing_conditions": [
+      "베이스압축",
+      "거래량시동",
+      "하단선재탈환",
+      "4H리테스트",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-ENA",
+    "status": "제외",
+    "d_stage": "D0",
+    "d_stage_label": "바닥 압축 관찰",
+    "d_stage_reason": "재탈환 전 단계",
+    "score": 2,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": false,
+      "거래량시동": false,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": true,
+      "상단선접근": false
+    },
+    "level_source": "auto",
+    "lower_reclaim_level": 195.0,
+    "upper_break_level": 210.6,
+    "base_days": 20,
+    "base_low": 110.0,
+    "base_high": 189.0,
+    "base_width_pct": 71.82,
+    "prior_decline_pct": 94.65,
+    "impulse_volume_multiple": 0.68,
+    "four_hour_retest_low": 161.0,
+    "four_hour_compression_pct": 9.32,
+    "last_completed_4h_close": 164.0,
+    "aggressive_entry_zone": [],
+    "confirmation_entry_zone": [
+      210.6,
+      213.759
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 195.0,
+    "hard_stop": 158.585,
+    "targets": [
+      210.6,
+      220.077,
+      291.0
+    ],
+    "first_target_rr": 0.43,
+    "missing_conditions": [
+      "베이스압축",
+      "거래량시동",
+      "하단선재탈환",
+      "4H리테스트",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-ZRO",
+    "status": "제외",
+    "d_stage": "D0",
+    "d_stage_label": "바닥 압축 관찰",
+    "d_stage_reason": "재탈환 전 단계",
+    "score": 2,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": false,
+      "거래량시동": false,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": true,
+      "상단선접근": false
+    },
+    "level_source": "auto",
+    "lower_reclaim_level": 1255.5,
+    "upper_break_level": 1355.94,
+    "base_days": 20,
+    "base_low": 791.0,
+    "base_high": 1030.0,
+    "base_width_pct": 30.21,
+    "prior_decline_pct": 187.42,
+    "impulse_volume_multiple": 1.0,
+    "four_hour_retest_low": 727.0,
+    "four_hour_compression_pct": 15.54,
+    "last_completed_4h_close": 754.0,
+    "aggressive_entry_zone": [],
+    "confirmation_entry_zone": [
+      1355.94,
+      1376.2791
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 1255.5,
+    "hard_stop": 716.095,
+    "targets": [
+      1355.94,
+      1416.9573,
+      2617.0
+    ],
+    "first_target_rr": 0.19,
+    "missing_conditions": [
+      "베이스압축",
+      "거래량시동",
+      "하단선재탈환",
+      "4H리테스트",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-ADA",
+    "status": "제외",
+    "d_stage": "D0",
+    "d_stage_label": "바닥 압축 관찰",
+    "d_stage_reason": "재탈환 전 단계",
+    "score": 2,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": false,
+      "거래량시동": false,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": true,
+      "상단선접근": false
+    },
+    "level_source": "auto",
+    "lower_reclaim_level": 196.0,
+    "upper_break_level": 211.68,
+    "base_days": 20,
+    "base_low": 157.0,
+    "base_high": 189.0,
+    "base_width_pct": 20.38,
+    "prior_decline_pct": 63.01,
+    "impulse_volume_multiple": 0.7,
+    "four_hour_retest_low": 163.0,
+    "four_hour_compression_pct": 4.29,
+    "last_completed_4h_close": 165.0,
+    "aggressive_entry_zone": [],
+    "confirmation_entry_zone": [
+      211.68,
+      214.8552
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 196.0,
+    "hard_stop": 160.555,
+    "targets": [
+      211.68,
+      221.2056,
+      282.0
+    ],
+    "first_target_rr": 0.44,
+    "missing_conditions": [
+      "베이스압축",
+      "거래량시동",
+      "하단선재탈환",
+      "4H리테스트",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-ORBS",
@@ -902,7 +1520,7 @@
     "impulse_volume_multiple": 0.72,
     "four_hour_retest_low": 7.24,
     "four_hour_compression_pct": 16.44,
-    "last_completed_4h_close": 8.05,
+    "last_completed_4h_close": 7.61,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       10.6056,
@@ -924,60 +1542,8 @@
       "4H리테스트",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-SOL",
-    "status": "제외",
-    "d_stage": "D0",
-    "d_stage_label": "바닥 압축 관찰",
-    "d_stage_reason": "재탈환 전 단계",
-    "score": 2,
-    "checks": {
-      "장기하락": true,
-      "베이스압축": true,
-      "거래량시동": false,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "auto",
-    "lower_reclaim_level": 93500.0,
-    "upper_break_level": 100980.0,
-    "base_days": 20,
-    "base_low": 73150.0,
-    "base_high": 86200.0,
-    "base_width_pct": 17.84,
-    "prior_decline_pct": 74.71,
-    "impulse_volume_multiple": 0.83,
-    "four_hour_retest_low": 78250.0,
-    "four_hour_compression_pct": 5.56,
-    "last_completed_4h_close": 78750.0,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      100980.0,
-      102494.7
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 93500.0,
-    "hard_stop": 77076.25,
-    "targets": [
-      100980.0,
-      105524.1,
-      139200.0
-    ],
-    "first_target_rr": 0.46,
-    "missing_conditions": [
-      "거래량시동",
-      "하단선재탈환",
-      "4H리테스트",
-      "4H재압축",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-XCN",
@@ -1006,7 +1572,7 @@
     "impulse_volume_multiple": 159.23,
     "four_hour_retest_low": 3.42,
     "four_hour_compression_pct": 83.63,
-    "last_completed_4h_close": 3.62,
+    "last_completed_4h_close": 3.64,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       10.38,
@@ -1028,11 +1594,11 @@
       "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
-    "market": "KRW-SUI",
+    "market": "KRW-BTC",
     "status": "제외",
     "d_stage": "D0",
     "d_stage_label": "바닥 압축 관찰",
@@ -1040,51 +1606,51 @@
     "score": 2,
     "checks": {
       "장기하락": true,
-      "베이스압축": true,
+      "베이스압축": false,
       "거래량시동": false,
       "하단선재탈환": false,
       "4H리테스트": false,
-      "4H재압축": false,
+      "4H재압축": true,
       "상단선접근": false
     },
     "level_source": "auto",
-    "lower_reclaim_level": 890.5,
-    "upper_break_level": 961.74,
+    "lower_reclaim_level": 80150000.0,
+    "upper_break_level": 86562000.0,
     "base_days": 20,
-    "base_low": 707.0,
-    "base_high": 846.0,
-    "base_width_pct": 19.66,
-    "prior_decline_pct": 66.26,
-    "impulse_volume_multiple": 1.03,
-    "four_hour_retest_low": 731.0,
-    "four_hour_compression_pct": 6.98,
-    "last_completed_4h_close": 737.0,
+    "base_low": 56950000.0,
+    "base_high": 68640000.0,
+    "base_width_pct": 20.53,
+    "prior_decline_pct": 75.17,
+    "impulse_volume_multiple": 0.94,
+    "four_hour_retest_low": 64200000.0,
+    "four_hour_compression_pct": 5.47,
+    "last_completed_4h_close": 64860000.0,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
-      961.74,
-      976.1661
+      86562000.0,
+      87860429.99999999
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 890.5,
-    "hard_stop": 720.035,
+    "body_invalidation": 80150000.0,
+    "hard_stop": 63237000.0,
     "targets": [
-      961.74,
-      1005.0183,
-      1291.0
+      86562000.0,
+      90457290.0,
+      113071612.5
     ],
-    "first_target_rr": 0.42,
+    "first_target_rr": 0.38,
     "missing_conditions": [
+      "베이스압축",
       "거래량시동",
       "하단선재탈환",
       "4H리테스트",
-      "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
-    "market": "KRW-HOLO",
+    "market": "KRW-ONG",
     "status": "제외",
     "d_stage": "D0",
     "d_stage_label": "바닥 압축 관찰",
@@ -1093,99 +1659,47 @@
     "checks": {
       "장기하락": true,
       "베이스압축": false,
-      "거래량시동": true,
+      "거래량시동": false,
       "하단선재탈환": false,
       "4H리테스트": false,
-      "4H재압축": false,
+      "4H재압축": true,
       "상단선접근": false
     },
     "level_source": "auto",
-    "lower_reclaim_level": 52.4,
-    "upper_break_level": 56.592,
+    "lower_reclaim_level": 81.15,
+    "upper_break_level": 87.642,
     "base_days": 20,
-    "base_low": 38.2,
-    "base_high": 50.3,
-    "base_width_pct": 31.68,
-    "prior_decline_pct": 83.5,
-    "impulse_volume_multiple": 58.74,
-    "four_hour_retest_low": 44.8,
-    "four_hour_compression_pct": 25.89,
-    "last_completed_4h_close": 47.0,
+    "base_low": 50.0,
+    "base_high": 76.7,
+    "base_width_pct": 53.4,
+    "prior_decline_pct": 64.17,
+    "impulse_volume_multiple": 0.6,
+    "four_hour_retest_low": 66.0,
+    "four_hour_compression_pct": 13.94,
+    "last_completed_4h_close": 69.7,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
-      56.592,
-      57.44088
+      87.642,
+      88.95663
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 52.4,
-    "hard_stop": 44.128,
+    "body_invalidation": 81.15,
+    "hard_stop": 65.01,
     "targets": [
-      56.592,
-      59.13864,
-      81.2
+      87.642,
+      91.58589,
+      114.4823625
     ],
-    "first_target_rr": 0.51,
+    "first_target_rr": 0.4,
     "missing_conditions": [
       "베이스압축",
+      "거래량시동",
       "하단선재탈환",
       "4H리테스트",
-      "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-MIRA",
-    "status": "제외",
-    "d_stage": "D0",
-    "d_stage_label": "바닥 압축 관찰",
-    "d_stage_reason": "재탈환 전 단계",
-    "score": 2,
-    "checks": {
-      "장기하락": true,
-      "베이스압축": false,
-      "거래량시동": true,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "auto",
-    "lower_reclaim_level": 71.0,
-    "upper_break_level": 76.68,
-    "base_days": 20,
-    "base_low": 29.3,
-    "base_high": 68.4,
-    "base_width_pct": 133.45,
-    "prior_decline_pct": 26.92,
-    "impulse_volume_multiple": 7.33,
-    "four_hour_retest_low": 32.7,
-    "four_hour_compression_pct": 9.17,
-    "last_completed_4h_close": 33.0,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      76.68,
-      77.8302
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 71.0,
-    "hard_stop": 32.2095,
-    "targets": [
-      76.68,
-      80.1306,
-      100.16325
-    ],
-    "first_target_rr": 0.15,
-    "missing_conditions": [
-      "베이스압축",
-      "하단선재탈환",
-      "4H리테스트",
-      "4H재압축",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-ALGO",
@@ -1214,7 +1728,7 @@
     "impulse_volume_multiple": 0.6,
     "four_hour_retest_low": 137.0,
     "four_hour_compression_pct": 5.11,
-    "last_completed_4h_close": 138.0,
+    "last_completed_4h_close": 142.0,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       231.6,
@@ -1237,273 +1751,8 @@
       "4H리테스트",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-WLFI",
-    "status": "제외",
-    "d_stage": "D0",
-    "d_stage_label": "바닥 압축 관찰",
-    "d_stage_reason": "재탈환 전 단계",
-    "score": 1,
-    "checks": {
-      "장기하락": true,
-      "베이스압축": false,
-      "거래량시동": false,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "auto",
-    "lower_reclaim_level": 17.65,
-    "upper_break_level": 19.062,
-    "base_days": 20,
-    "base_low": 7.91,
-    "base_high": 11.9,
-    "base_width_pct": 50.44,
-    "prior_decline_pct": 627.92,
-    "impulse_volume_multiple": 0.59,
-    "four_hour_retest_low": 8.36,
-    "four_hour_compression_pct": 7.06,
-    "last_completed_4h_close": 8.41,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      19.062,
-      19.34793
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 17.65,
-    "hard_stop": 8.2346,
-    "targets": [
-      19.062,
-      19.91979,
-      72.1
-    ],
-    "first_target_rr": 0.15,
-    "missing_conditions": [
-      "베이스압축",
-      "거래량시동",
-      "하단선재탈환",
-      "4H리테스트",
-      "4H재압축",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-PIEVERSE",
-    "status": "제외",
-    "d_stage": "D0",
-    "d_stage_label": "바닥 압축 관찰",
-    "d_stage_reason": "재탈환 전 단계",
-    "score": 1,
-    "checks": {
-      "장기하락": true,
-      "베이스압축": false,
-      "거래량시동": false,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "fallback",
-    "lower_reclaim_level": 7738.5,
-    "upper_break_level": 8442.0,
-    "base_days": 20,
-    "base_low": 3632.0,
-    "base_high": 7035.0,
-    "base_width_pct": 93.69,
-    "prior_decline_pct": 37.43,
-    "impulse_volume_multiple": 2.52,
-    "four_hour_retest_low": 5965.0,
-    "four_hour_compression_pct": 7.21,
-    "last_completed_4h_close": 5975.0,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      8442.0,
-      8568.63
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 7738.5,
-    "hard_stop": 5875.525,
-    "targets": [
-      8442.0,
-      8821.89,
-      11027.3625
-    ],
-    "first_target_rr": 0.38,
-    "missing_conditions": [
-      "베이스압축",
-      "거래량시동",
-      "하단선재탈환",
-      "4H리테스트",
-      "4H재압축",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-WLD",
-    "status": "제외",
-    "d_stage": "D0",
-    "d_stage_label": "바닥 압축 관찰",
-    "d_stage_reason": "재탈환 전 단계",
-    "score": 1,
-    "checks": {
-      "장기하락": true,
-      "베이스압축": false,
-      "거래량시동": false,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "auto",
-    "lower_reclaim_level": 403.0,
-    "upper_break_level": 435.24,
-    "base_days": 20,
-    "base_low": 242.0,
-    "base_high": 370.0,
-    "base_width_pct": 52.89,
-    "prior_decline_pct": 98.37,
-    "impulse_volume_multiple": 1.12,
-    "four_hour_retest_low": 321.0,
-    "four_hour_compression_pct": 8.41,
-    "last_completed_4h_close": 325.0,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      435.24,
-      441.7686
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 403.0,
-    "hard_stop": 316.185,
-    "targets": [
-      435.24,
-      454.8258,
-      607.0
-    ],
-    "first_target_rr": 0.37,
-    "missing_conditions": [
-      "베이스압축",
-      "거래량시동",
-      "하단선재탈환",
-      "4H리테스트",
-      "4H재압축",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-EGLD",
-    "status": "제외",
-    "d_stage": "D0",
-    "d_stage_label": "바닥 압축 관찰",
-    "d_stage_reason": "재탈환 전 단계",
-    "score": 1,
-    "checks": {
-      "장기하락": true,
-      "베이스압축": false,
-      "거래량시동": false,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "auto",
-    "lower_reclaim_level": 6430.0,
-    "upper_break_level": 6944.4,
-    "base_days": 20,
-    "base_low": 2981.0,
-    "base_high": 6200.0,
-    "base_width_pct": 107.98,
-    "prior_decline_pct": 120.24,
-    "impulse_volume_multiple": 0.7,
-    "four_hour_retest_low": 3190.0,
-    "four_hour_compression_pct": 9.69,
-    "last_completed_4h_close": 3207.0,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      6944.4,
-      7048.566
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 6430.0,
-    "hard_stop": 3142.15,
-    "targets": [
-      6944.4,
-      7256.898,
-      10110.0
-    ],
-    "first_target_rr": 0.16,
-    "missing_conditions": [
-      "베이스압축",
-      "거래량시동",
-      "하단선재탈환",
-      "4H리테스트",
-      "4H재압축",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-DOGE",
-    "status": "제외",
-    "d_stage": "D0",
-    "d_stage_label": "바닥 압축 관찰",
-    "d_stage_reason": "재탈환 전 단계",
-    "score": 1,
-    "checks": {
-      "장기하락": true,
-      "베이스압축": false,
-      "거래량시동": false,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "auto",
-    "lower_reclaim_level": 75.2,
-    "upper_break_level": 81.216,
-    "base_days": 20,
-    "base_low": 57.8,
-    "base_high": 70.9,
-    "base_width_pct": 22.66,
-    "prior_decline_pct": 69.39,
-    "impulse_volume_multiple": 1.15,
-    "four_hour_retest_low": 62.9,
-    "four_hour_compression_pct": 5.56,
-    "last_completed_4h_close": 63.3,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      81.216,
-      82.43424
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 75.2,
-    "hard_stop": 61.9565,
-    "targets": [
-      81.216,
-      84.87072,
-      109.0
-    ],
-    "first_target_rr": 0.45,
-    "missing_conditions": [
-      "베이스압축",
-      "거래량시동",
-      "하단선재탈환",
-      "4H리테스트",
-      "4H재압축",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-FF",
@@ -1530,9 +1779,9 @@
     "base_width_pct": 152.65,
     "prior_decline_pct": 75.8,
     "impulse_volume_multiple": 0.42,
-    "four_hour_retest_low": 43.4,
-    "four_hour_compression_pct": 24.42,
-    "last_completed_4h_close": 43.6,
+    "four_hour_retest_low": 43.3,
+    "four_hour_compression_pct": 18.01,
+    "last_completed_4h_close": 43.5,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       133.92,
@@ -1540,7 +1789,7 @@
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
     "body_invalidation": 124.0,
-    "hard_stop": 42.749,
+    "hard_stop": 42.6505,
     "targets": [
       133.92,
       139.9464,
@@ -1555,11 +1804,11 @@
       "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
-    "market": "KRW-ETH",
+    "market": "KRW-EGLD",
     "status": "제외",
     "d_stage": "D0",
     "d_stage_label": "바닥 압축 관찰",
@@ -1575,31 +1824,31 @@
       "상단선접근": false
     },
     "level_source": "auto",
-    "lower_reclaim_level": 2242000.0,
-    "upper_break_level": 2421360.0,
+    "lower_reclaim_level": 6430.0,
+    "upper_break_level": 6944.4,
     "base_days": 20,
-    "base_low": 1744000.0,
-    "base_high": 2160000.0,
-    "base_width_pct": 23.85,
-    "prior_decline_pct": 68.65,
-    "impulse_volume_multiple": 1.11,
-    "four_hour_retest_low": 2051000.0,
-    "four_hour_compression_pct": 6.05,
-    "last_completed_4h_close": 2063000.0,
+    "base_low": 2981.0,
+    "base_high": 6200.0,
+    "base_width_pct": 107.98,
+    "prior_decline_pct": 120.24,
+    "impulse_volume_multiple": 0.7,
+    "four_hour_retest_low": 3161.0,
+    "four_hour_compression_pct": 10.69,
+    "last_completed_4h_close": 3197.0,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
-      2421360.0,
-      2457680.4
+      6944.4,
+      7048.566
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 2242000.0,
-    "hard_stop": 2020235.0,
+    "body_invalidation": 6430.0,
+    "hard_stop": 3113.585,
     "targets": [
-      2421360.0,
-      2530321.2,
-      3292000.0
+      6944.4,
+      7256.898,
+      10110.0
     ],
-    "first_target_rr": 0.81,
+    "first_target_rr": 0.16,
     "missing_conditions": [
       "베이스압축",
       "거래량시동",
@@ -1608,61 +1857,8 @@
       "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-NEAR",
-    "status": "제외",
-    "d_stage": "D0",
-    "d_stage_label": "바닥 압축 관찰",
-    "d_stage_reason": "재탈환 전 단계",
-    "score": 1,
-    "checks": {
-      "장기하락": true,
-      "베이스압축": false,
-      "거래량시동": false,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "auto",
-    "lower_reclaim_level": 4312.0,
-    "upper_break_level": 4656.96,
-    "base_days": 20,
-    "base_low": 2753.0,
-    "base_high": 4153.0,
-    "base_width_pct": 50.85,
-    "prior_decline_pct": 86.79,
-    "impulse_volume_multiple": 0.65,
-    "four_hour_retest_low": 2800.0,
-    "four_hour_compression_pct": 8.68,
-    "last_completed_4h_close": 2819.0,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      4656.96,
-      4726.8144
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 4312.0,
-    "hard_stop": 2758.0,
-    "targets": [
-      4656.96,
-      4866.5232,
-      6450.0
-    ],
-    "first_target_rr": 0.22,
-    "missing_conditions": [
-      "베이스압축",
-      "거래량시동",
-      "하단선재탈환",
-      "4H리테스트",
-      "4H재압축",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-O",
@@ -1689,9 +1885,9 @@
     "base_width_pct": 726.43,
     "prior_decline_pct": 60.72,
     "impulse_volume_multiple": 2.93,
-    "four_hour_retest_low": 212.0,
-    "four_hour_compression_pct": 18.4,
-    "last_completed_4h_close": 216.0,
+    "four_hour_retest_low": 210.0,
+    "four_hour_compression_pct": 19.05,
+    "last_completed_4h_close": 213.0,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       2251.2,
@@ -1699,7 +1895,7 @@
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
     "body_invalidation": 2063.6,
-    "hard_stop": 208.82,
+    "hard_stop": 206.85,
     "targets": [
       2251.2,
       2352.504,
@@ -1714,8 +1910,8 @@
       "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-AXIS",
@@ -1742,9 +1938,9 @@
     "base_width_pct": 56.63,
     "prior_decline_pct": 392.96,
     "impulse_volume_multiple": 2.07,
-    "four_hour_retest_low": 90.9,
+    "four_hour_retest_low": 92.2,
     "four_hour_compression_pct": 20.71,
-    "last_completed_4h_close": 95.8,
+    "last_completed_4h_close": 98.9,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       116.64,
@@ -1752,13 +1948,13 @@
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
     "body_invalidation": 108.0,
-    "hard_stop": 89.5365,
+    "hard_stop": 90.817,
     "targets": [
       116.64,
       121.8888,
       420.0
     ],
-    "first_target_rr": 0.47,
+    "first_target_rr": 0.5,
     "missing_conditions": [
       "베이스압축",
       "거래량시동",
@@ -1767,114 +1963,8 @@
       "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-XLM",
-    "status": "제외",
-    "d_stage": "D0",
-    "d_stage_label": "바닥 압축 관찰",
-    "d_stage_reason": "재탈환 전 단계",
-    "score": 1,
-    "checks": {
-      "장기하락": true,
-      "베이스압축": false,
-      "거래량시동": false,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "auto",
-    "lower_reclaim_level": 181.0,
-    "upper_break_level": 195.48,
-    "base_days": 20,
-    "base_low": 139.0,
-    "base_high": 174.0,
-    "base_width_pct": 25.18,
-    "prior_decline_pct": 50.16,
-    "impulse_volume_multiple": 0.94,
-    "four_hour_retest_low": 148.0,
-    "four_hour_compression_pct": 6.08,
-    "last_completed_4h_close": 150.0,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      195.48,
-      198.4122
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 181.0,
-    "hard_stop": 145.78,
-    "targets": [
-      195.48,
-      204.2766,
-      255.34575
-    ],
-    "first_target_rr": 0.41,
-    "missing_conditions": [
-      "베이스압축",
-      "거래량시동",
-      "하단선재탈환",
-      "4H리테스트",
-      "4H재압축",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-ENA",
-    "status": "제외",
-    "d_stage": "D0",
-    "d_stage_label": "바닥 압축 관찰",
-    "d_stage_reason": "재탈환 전 단계",
-    "score": 1,
-    "checks": {
-      "장기하락": true,
-      "베이스압축": false,
-      "거래량시동": false,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "auto",
-    "lower_reclaim_level": 195.0,
-    "upper_break_level": 210.6,
-    "base_days": 20,
-    "base_low": 110.0,
-    "base_high": 189.0,
-    "base_width_pct": 71.82,
-    "prior_decline_pct": 94.65,
-    "impulse_volume_multiple": 0.68,
-    "four_hour_retest_low": 161.0,
-    "four_hour_compression_pct": 11.8,
-    "last_completed_4h_close": 164.0,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      210.6,
-      213.759
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 195.0,
-    "hard_stop": 158.585,
-    "targets": [
-      210.6,
-      220.077,
-      291.0
-    ],
-    "first_target_rr": 0.43,
-    "missing_conditions": [
-      "베이스압축",
-      "거래량시동",
-      "하단선재탈환",
-      "4H리테스트",
-      "4H재압축",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-ONDO",
@@ -1901,9 +1991,9 @@
     "base_width_pct": 71.58,
     "prior_decline_pct": 125.97,
     "impulse_volume_multiple": 1.49,
-    "four_hour_retest_low": 194.0,
-    "four_hour_compression_pct": 8.76,
-    "last_completed_4h_close": 197.0,
+    "four_hour_retest_low": 193.0,
+    "four_hour_compression_pct": 9.33,
+    "last_completed_4h_close": 195.0,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       393.12,
@@ -1911,7 +2001,7 @@
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
     "body_invalidation": 364.0,
-    "hard_stop": 191.09,
+    "hard_stop": 190.105,
     "targets": [
       393.12,
       410.8104,
@@ -1926,61 +2016,8 @@
       "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-ADA",
-    "status": "제외",
-    "d_stage": "D0",
-    "d_stage_label": "바닥 압축 관찰",
-    "d_stage_reason": "재탈환 전 단계",
-    "score": 1,
-    "checks": {
-      "장기하락": true,
-      "베이스압축": false,
-      "거래량시동": false,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "auto",
-    "lower_reclaim_level": 196.0,
-    "upper_break_level": 211.68,
-    "base_days": 20,
-    "base_low": 157.0,
-    "base_high": 189.0,
-    "base_width_pct": 20.38,
-    "prior_decline_pct": 63.01,
-    "impulse_volume_multiple": 0.7,
-    "four_hour_retest_low": 163.0,
-    "four_hour_compression_pct": 5.52,
-    "last_completed_4h_close": 165.0,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      211.68,
-      214.8552
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 196.0,
-    "hard_stop": 160.555,
-    "targets": [
-      211.68,
-      221.2056,
-      282.0
-    ],
-    "first_target_rr": 0.44,
-    "missing_conditions": [
-      "베이스압축",
-      "거래량시동",
-      "하단선재탈환",
-      "4H리테스트",
-      "4H재압축",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-ELSA",
@@ -2008,8 +2045,8 @@
     "prior_decline_pct": 27.14,
     "impulse_volume_multiple": 0.45,
     "four_hour_retest_low": 107.0,
-    "four_hour_compression_pct": 20.56,
-    "last_completed_4h_close": 127.0,
+    "four_hour_compression_pct": 29.91,
+    "last_completed_4h_close": 125.0,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       195.6,
@@ -2032,8 +2069,8 @@
       "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-VTHO",
@@ -2060,9 +2097,9 @@
     "base_width_pct": 86.67,
     "prior_decline_pct": 39.2,
     "impulse_volume_multiple": 0.87,
-    "four_hour_retest_low": 0.507,
+    "four_hour_retest_low": 0.518,
     "four_hour_compression_pct": 29.8,
-    "last_completed_4h_close": 0.521,
+    "last_completed_4h_close": 0.536,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       0.8964,
@@ -2070,13 +2107,13 @@
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
     "body_invalidation": 0.83,
-    "hard_stop": 0.499395,
+    "hard_stop": 0.51023,
     "targets": [
       0.8964,
       0.936738,
       1.1709225
     ],
-    "first_target_rr": 0.2,
+    "first_target_rr": 0.21,
     "missing_conditions": [
       "베이스압축",
       "거래량시동",
@@ -2085,114 +2122,8 @@
       "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-BTC",
-    "status": "제외",
-    "d_stage": "D0",
-    "d_stage_label": "바닥 압축 관찰",
-    "d_stage_reason": "재탈환 전 단계",
-    "score": 1,
-    "checks": {
-      "장기하락": true,
-      "베이스압축": false,
-      "거래량시동": false,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "auto",
-    "lower_reclaim_level": 80150000.0,
-    "upper_break_level": 86562000.0,
-    "base_days": 20,
-    "base_low": 56950000.0,
-    "base_high": 68640000.0,
-    "base_width_pct": 20.53,
-    "prior_decline_pct": 75.17,
-    "impulse_volume_multiple": 0.94,
-    "four_hour_retest_low": 64200000.0,
-    "four_hour_compression_pct": 5.61,
-    "last_completed_4h_close": 64636000.0,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      86562000.0,
-      87860429.99999999
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 80150000.0,
-    "hard_stop": 63237000.0,
-    "targets": [
-      86562000.0,
-      90457290.0,
-      113071612.5
-    ],
-    "first_target_rr": 0.38,
-    "missing_conditions": [
-      "베이스압축",
-      "거래량시동",
-      "하단선재탈환",
-      "4H리테스트",
-      "4H재압축",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-HOME",
-    "status": "제외",
-    "d_stage": "D0",
-    "d_stage_label": "바닥 압축 관찰",
-    "d_stage_reason": "재탈환 전 단계",
-    "score": 1,
-    "checks": {
-      "장기하락": false,
-      "베이스압축": false,
-      "거래량시동": true,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "fallback",
-    "lower_reclaim_level": 13.64,
-    "upper_break_level": 14.88,
-    "base_days": 20,
-    "base_low": 3.95,
-    "base_high": 12.4,
-    "base_width_pct": 213.92,
-    "prior_decline_pct": 0.0,
-    "impulse_volume_multiple": 11.7,
-    "four_hour_retest_low": 12.1,
-    "four_hour_compression_pct": 23.36,
-    "last_completed_4h_close": 12.7,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      14.88,
-      15.1032
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 13.64,
-    "hard_stop": 11.9185,
-    "targets": [
-      14.88,
-      15.5496,
-      19.437
-    ],
-    "first_target_rr": 0.72,
-    "missing_conditions": [
-      "장기하락",
-      "베이스압축",
-      "하단선재탈환",
-      "4H리테스트",
-      "4H재압축",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-TRUST",
@@ -2219,9 +2150,9 @@
     "base_width_pct": 166.13,
     "prior_decline_pct": 1.54,
     "impulse_volume_multiple": 0.32,
-    "four_hour_retest_low": 109.0,
-    "four_hour_compression_pct": 24.77,
-    "last_completed_4h_close": 112.0,
+    "four_hour_retest_low": 104.0,
+    "four_hour_compression_pct": 50.0,
+    "last_completed_4h_close": 137.0,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       158.4,
@@ -2229,13 +2160,13 @@
     ],
     "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
     "body_invalidation": 145.2,
-    "hard_stop": 107.365,
+    "hard_stop": 102.44,
     "targets": [
       158.4,
       165.528,
       206.91
     ],
-    "first_target_rr": 0.35,
+    "first_target_rr": 0.31,
     "missing_conditions": [
       "장기하락",
       "베이스압축",
@@ -2245,23 +2176,78 @@
       "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-SAHARA",
+    "status": "제외",
+    "d_stage": "D-W",
+    "d_stage_label": "하단 재탈환 경고",
+    "d_stage_reason": "하단 재탈환선 아래 첫 4시간봉 마감",
+    "score": 2,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": false,
+      "거래량시동": true,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": false,
+      "상단선접근": false
+    },
+    "level_source": "auto",
+    "lower_reclaim_level": 6.195,
+    "upper_break_level": 6.6906,
+    "base_days": 20,
+    "base_low": 4.46,
+    "base_high": 5.91,
+    "base_width_pct": 32.51,
+    "prior_decline_pct": 117.94,
+    "impulse_volume_multiple": 60.94,
+    "four_hour_retest_low": 5.91,
+    "four_hour_compression_pct": 15.72,
+    "last_completed_4h_close": 6.08,
+    "aggressive_entry_zone": [
+      6.195,
+      6.255975
+    ],
+    "confirmation_entry_zone": [
+      6.6906,
+      6.790959
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 6.195,
+    "hard_stop": 5.82135,
+    "targets": [
+      6.6906,
+      6.991677,
+      11.3
+    ],
+    "first_target_rr": 1.15,
+    "missing_conditions": [
+      "베이스압축",
+      "하단선재탈환",
+      "4H리테스트",
+      "4H재압축",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-ID",
-    "status": "준비",
+    "status": "선매수감시",
     "d_stage": "D-F",
     "d_stage_label": "구조 실패",
     "d_stage_reason": "하단 재탈환선 아래 4시간봉 2개 연속 마감",
-    "score": 4,
+    "score": 5,
     "checks": {
       "장기하락": true,
       "베이스압축": false,
       "거래량시동": true,
       "하단선재탈환": true,
       "4H리테스트": false,
-      "4H재압축": false,
+      "4H재압축": true,
       "상단선접근": true
     },
     "level_source": "auto",
@@ -2275,7 +2261,7 @@
     "impulse_volume_multiple": 122.09,
     "four_hour_retest_low": 24.8,
     "four_hour_compression_pct": 17.74,
-    "last_completed_4h_close": 25.1,
+    "last_completed_4h_close": 25.8,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       28.1,
@@ -2292,14 +2278,13 @@
     "first_target_rr": 0.55,
     "missing_conditions": [
       "베이스압축",
-      "4H리테스트",
-      "4H재압축"
+      "4H리테스트"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
-    "market": "KRW-MOVE",
+    "market": "KRW-BIGTIME",
     "status": "준비",
     "d_stage": "D-F",
     "d_stage_label": "구조 실패",
@@ -2315,57 +2300,6 @@
       "상단선접근": false
     },
     "level_source": "auto",
-    "lower_reclaim_level": 5.99,
-    "upper_break_level": 6.4692,
-    "base_days": 20,
-    "base_low": 4.56,
-    "base_high": 5.78,
-    "base_width_pct": 26.75,
-    "prior_decline_pct": 95.36,
-    "impulse_volume_multiple": 91.21,
-    "four_hour_retest_low": 5.31,
-    "four_hour_compression_pct": 10.17,
-    "last_completed_4h_close": 5.37,
-    "aggressive_entry_zone": [],
-    "confirmation_entry_zone": [
-      6.4692,
-      6.566238
-    ],
-    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
-    "body_invalidation": 5.99,
-    "hard_stop": 5.23035,
-    "targets": [
-      6.4692,
-      7.86,
-      10.1
-    ],
-    "first_target_rr": 0.63,
-    "missing_conditions": [
-      "베이스압축",
-      "하단선재탈환",
-      "4H리테스트",
-      "상단선접근"
-    ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
-  },
-  {
-    "market": "KRW-BIGTIME",
-    "status": "제외",
-    "d_stage": "D-F",
-    "d_stage_label": "구조 실패",
-    "d_stage_reason": "하단 재탈환선 아래 4시간봉 2개 연속 마감",
-    "score": 2,
-    "checks": {
-      "장기하락": true,
-      "베이스압축": false,
-      "거래량시동": true,
-      "하단선재탈환": false,
-      "4H리테스트": false,
-      "4H재압축": false,
-      "상단선접근": false
-    },
-    "level_source": "auto",
     "lower_reclaim_level": 7.74,
     "upper_break_level": 8.3592,
     "base_days": 20,
@@ -2376,7 +2310,7 @@
     "impulse_volume_multiple": 46.48,
     "four_hour_retest_low": 5.88,
     "four_hour_compression_pct": 17.35,
-    "last_completed_4h_close": 5.96,
+    "last_completed_4h_close": 6.0,
     "aggressive_entry_zone": [],
     "confirmation_entry_zone": [
       8.3592,
@@ -2395,11 +2329,62 @@
       "베이스압축",
       "하단선재탈환",
       "4H리테스트",
+      "상단선접근"
+    ],
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
+  },
+  {
+    "market": "KRW-MOVE",
+    "status": "제외",
+    "d_stage": "D-F",
+    "d_stage_label": "구조 실패",
+    "d_stage_reason": "하단 재탈환선 아래 4시간봉 2개 연속 마감",
+    "score": 2,
+    "checks": {
+      "장기하락": true,
+      "베이스압축": false,
+      "거래량시동": true,
+      "하단선재탈환": false,
+      "4H리테스트": false,
+      "4H재압축": false,
+      "상단선접근": false
+    },
+    "level_source": "auto",
+    "lower_reclaim_level": 5.99,
+    "upper_break_level": 6.4692,
+    "base_days": 20,
+    "base_low": 4.56,
+    "base_high": 5.78,
+    "base_width_pct": 26.75,
+    "prior_decline_pct": 95.36,
+    "impulse_volume_multiple": 91.21,
+    "four_hour_retest_low": 5.3,
+    "four_hour_compression_pct": 10.38,
+    "last_completed_4h_close": 5.32,
+    "aggressive_entry_zone": [],
+    "confirmation_entry_zone": [
+      6.4692,
+      6.566238
+    ],
+    "confirmation_rule": "상단선 돌파 종가 확인 후 상단선 리테스트 방어 시에만 사용",
+    "body_invalidation": 5.99,
+    "hard_stop": 5.2205,
+    "targets": [
+      6.4692,
+      7.86,
+      10.1
+    ],
+    "first_target_rr": 0.62,
+    "missing_conditions": [
+      "베이스압축",
+      "하단선재탈환",
+      "4H리테스트",
       "4H재압축",
       "상단선접근"
     ],
-    "candle_start_time": "2026-12-28T13:00:00",
-    "candle_end_time": "2026-12-28T17:00:00+09:00"
+    "candle_start_time": "2026-12-28T17:00:00",
+    "candle_end_time": "2026-12-28T21:00:00+09:00"
   },
   {
     "market": "KRW-STRK",
@@ -2408,11 +2393,6 @@
   },
   {
     "market": "KRW-CARDS",
-    "status": "자료부족",
-    "score": 0
-  },
-  {
-    "market": "KRW-MEME2",
     "status": "자료부족",
     "score": 0
   },
