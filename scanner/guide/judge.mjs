@@ -1,6 +1,7 @@
 // 길라잡이 판정과 성적표 계산. 자료를 받거나 파일을 쓰지 않는다. 봉은 모두 마감 봉 {t(시작, ms),o,h,l,c,v}.
 import { analyze, atr, reversalUp, swings, zones, RULES } from './engine.mjs';
 import { centerState } from './center.mjs';
+import { alignLevels } from './levels.mjs';
 
 export const DAY = 864e5, H4 = 144e5;
 export const SET = { days: 400, long: 1000, freshDay: 2, wait: 5, chase: 0.5, stopPad: 0.5, sellLine: 20, third: 3, lowNear: 0.5, lowBack: 3, lowLife: 250, trendLine: 50, afterDays: 10, fee: 0.002 };
@@ -91,13 +92,13 @@ export function highOf(day, price, box) {
 
 // 자리 판정 위에 파는 규칙을 얹는다. 위쪽에 닿았다고 팔지 않고, 20일 평균선 아래로 마감했을 때 판다.
 export function judge(day, h4, btcCode, sup = null) {
-  const v = place(day, h4, btcCode, sup), n = SET.sellLine, m = lineOf(day, n); if (v.verdict === 'none' && !v.box || m == null) return v;
+  const v = place(day, h4, btcCode, sup), n = SET.sellLine, m = lineOf(day, n); if (v.verdict === 'none' && !v.box || m == null) return alignLevels(v);
   const area = v.sup ?? (v.box && !v.box.ended ? { bottom: v.box.bottom, top: v.buy } : null), low = lowOf(day, v.price, area), out = { ...v, line: m, low, half: highOf(day, v.price, v.box) };
-  if (low?.now && low.stop && (v.verdict === 'buy' || v.verdict === 'wait')) return { ...out, verdict: v.verdict === 'buy' ? 'third' : 'skip', why: `같은 저점에 ${low.n}번째 왔어요. ${SET.third}번째부터는 깨지기 쉬워서 ${v.verdict === 'buy' ? '반전 캔들이 나왔어도 ' : ''}새로 사지 않아요` };
-  if (v.verdict === 'buy' || v.verdict === 'held') return out;
+  if (low?.now && low.stop && (v.verdict === 'buy' || v.verdict === 'wait')) return alignLevels({ ...out, verdict: v.verdict === 'buy' ? 'third' : 'skip', why: `같은 저점에 ${low.n}번째 왔어요. ${SET.third}번째부터는 깨지기 쉬워서 ${v.verdict === 'buy' ? '반전 캔들이 나왔어도 ' : ''}새로 사지 않아요` });
+  if (v.verdict === 'buy' || v.verdict === 'held') return alignLevels(out);
   const c = day.at(-1).c, m1 = lineOf(day, n, 1), m2 = lineOf(day, n, 2);
   const broke = c < m && v.price < m && m2 != null && (day.at(-2).c >= m1 || day.at(-3).c >= m2);
-  return broke ? { ...out, verdict: 'sell', why: '20일선 아래로 마감했어요. 가진 것은 파는 자리예요' } : out;
+  return alignLevels(broke ? { ...out, verdict: 'sell', why: '20일선 아래로 마감했어요. 가진 것은 파는 자리예요' } : out);
 }
 
 function place(day, h4, btcCode, sup) {

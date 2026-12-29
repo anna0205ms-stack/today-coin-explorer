@@ -195,4 +195,9 @@ def chart_first(text: str, marks: dict, sub: str = "시장이 박스 어디쯤�
         top = re.sub(rf'<section class="index-chart">(?:(?!</section>).)*?id="{key}Chart".*?</section>', lambda m: mark(note) + m[0] + mark("</div>"), top, count=1, flags=re.S)
     if '<p class="sub market-help">' in top:
         top = re.sub(r'(?:<!--of--><div class="gd-light(?:(?!<!--/of-->).)*<!--/of-->)?<section class="index-chart">', lambda m: mark('<div class="gd of-two">') + m[0], top, count=1, flags=re.S).replace('<p class="sub market-help">', mark("</div>") + '<p class="sub market-help">', 1)
-    return text.replace(found[0], "", 1).replace("<main>", "<main>" + mark(CSS) + top, 1)
+    text = text.replace(found[0], "", 1)
+    charts = mark(CSS) + top
+    hero = re.search(r'<section id="oh-market" class="oh-hero[\s\S]*?</section>', text)
+    if hero:  # 시장 요약 다음에 지수 차트를 둔다
+        return text[:hero.end()] + charts + text[hero.end():]
+    return text.replace("<main>", "<main>" + charts, 1)

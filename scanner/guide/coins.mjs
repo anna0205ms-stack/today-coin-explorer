@@ -34,7 +34,7 @@ async function upbitDay(key, file, now) {
 
 export async function run(ex, now = Date.now()) {
   const up = ex === 'up', dir = path.join(OUT, up ? 'coins' : 'binance/coins');
-  if (up) { fs.mkdirSync(dir, { recursive: true }); for (const f of ['my.mjs', 'picture.mjs']) fs.copyFileSync(path.join(HERE, f), path.join(dir, f)); }
+  if (up) { fs.mkdirSync(dir, { recursive: true }); for (const f of ['my.mjs', 'picture.mjs', 'levels.mjs']) fs.copyFileSync(path.join(HERE, f), path.join(dir, f)); }
   const [bd, bh] = await Promise.all([binance('BTCUSDT', 'day', SET.long, now), binance('BTCUSDT', 'h4', 2, now)]);
   if (bd.length < 60 || !bh.length || now - (bh.at(-1).t + H4) > 2 * H4) throw new Error('비트코인 시세가 최신이 아님');
   const state = centerState(analyze(bd.slice(-SET.days)), bh.at(-1).c), code = gate(state, bd);

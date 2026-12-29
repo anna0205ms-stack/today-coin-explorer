@@ -1,18 +1,22 @@
 // 박스 그림: 최근 일봉 80개와 고점, 매도존, 매수점, 저점, 20일선, 틀린 가격.
+import { alignLevels, shown } from './levels.mjs';
 export const show = x => x == null ? '-' : x >= 1000 ? Math.round(x).toLocaleString('en-US') : String(+x.toPrecision(x >= 1 ? 4 : 3));
-export function picture(name, day, v) {
+export function picture(name, day, raw) {
+  const v = alignLevels(raw), lv = shown(v);
   const W = 440, H = 270, T = 10, B = 20, b = day.slice(-80), n = b.length; if (n < 5) return '';
   const bx = v.box, lines = [];
   if (bx) {
-    lines.push([bx.top, bx.ended || bx.top !== v.half ? '고점' : '절반 팔기', '#ff7468'], [bx.bottom, '저점', '#4df5ae']);
-    if (!bx.ended) lines.push([v.sell, '매도존', '#ff9d94'], [v.buy, '매수점', '#8dfbcb']);
-    if (v.bad != null) lines.push([v.bad, '틀린 가격', '#c7a6ff']);
+    lines.push([bx.top, bx.ended || bx.top !== v.half ? lv.highLabel : '절반 팔기', '#ff7468'], [bx.bottom, lv.lowLabel, '#4df5ae']);
+    if (!bx.ended && lv.sell != null && lv.buy != null) lines.push([lv.sell, '매도존', '#ff9d94'], [lv.buy, '매수점', '#8dfbcb']);
+    if (lv.stop != null) lines.push([lv.stop, '틀린 가격', '#c7a6ff']);
   }
-  const sp = v.sup && v.sup.kind !== '박스 저점' && v.sup.top >= v.price * 0.8 ? v.sup : null; if (sp) lines.push([sp.top, '지지선', '#66cbff']);
+  const sp = lv.support != null && v.sup && v.sup.kind !== '박스 저점' && !v.sup.hide && lv.support >= v.price * 0.8 ? v.sup : null;
+  if (sp && lv.supportLabel) lines.push([lv.support, lv.supportLabel, lv.supportLabel === '지지선' ? '#66cbff' : '#ff9d94']);
   if (v.half != null && v.half !== bx?.top && v.half <= v.price * 1.4) lines.push([v.half, '절반 팔기', '#ff7468']);
   if (v.line != null) lines.push([v.line, '20일선', '#ff9f43']);
   if (v.mine != null && v.mine > v.price * 0.6 && v.mine < v.price * 1.6) lines.push([v.mine, '산 가격', '#ffffff']);
   lines.push([v.price, '지금', '#ffd23f']);
+  for (let i = lines.length - 1; i >= 0; i--) if (lines[i][0] == null) lines.splice(i, 1);
   const wide = s => [...s].reduce((a, c) => a + (c > '~' ? 10.4 : c >= '0' && c <= '9' ? 6.7 : 3), 0), R = Math.max(98, Math.ceil(Math.max(...lines.map(([p, t]) => wide(`${t} ${show(p)}`))) + 10)); // 가격이 길면 글자 자리를 넓힌다
   let lo = Math.min(...b.map(x => x.l), ...lines.map(x => x[0])), hi = Math.max(...b.map(x => x.h), ...lines.map(x => x[0]));
   const g = (hi - lo) * 0.03; lo -= g; hi += g;
@@ -24,7 +28,7 @@ export function picture(name, day, v) {
     k.c >= k.o ? up += p : dn += p;
   });
   const band = (p, q, c) => `<rect x="0" y="${y(p)}" width="${W - R}" height="${Math.max(1, y(q) - y(p)).toFixed(1)}" fill="${c}"/>`;
-  const k = bx?.ref ? '1a' : '33', zones = bx && !bx.ended ? band(bx.top, v.sell, '#ff7468' + k) + band(v.buy, bx.bottom, '#4df5ae' + k) : '';
+  const k = bx?.ref ? '1a' : '33', zones = bx && !bx.ended && lv.sell != null && lv.buy != null ? band(bx.top, lv.sell, '#ff7468' + k) + band(lv.buy, bx.bottom, '#4df5ae' + k) : '';
   const all = day.length - n, avg = b.map((_, i) => all + i < 19 ? null : day.slice(all + i - 19, all + i + 1).reduce((s, q) => s + q.c, 0) / 20), pts = avg.map((q, i) => q == null || q < lo || q > hi ? '' : `${i && avg[i - 1] != null && avg[i - 1] >= lo && avg[i - 1] <= hi ? 'L' : 'M'}${x(i)} ${y(q)}`).join('');
   const ma = v.line != null && pts ? `<path d="${pts}" fill="none" stroke="#ff9f43" stroke-width="2"/>` : '';
   const wall = sp ? band(sp.top, sp.bottom, '#66cbff33') : '';

@@ -198,6 +198,9 @@ class HomePageTests(unittest.TestCase):
         self.assertIn("<summary", html)
         self.assertIn('data-buy="000001"', html)
         self.assertLess(html.index("</summary>"), html.index("oh-spark"))
+        self.assertIn('data-st="관찰"', html)
+        self.assertIn(">관찰<", html)
+        self.assertNotIn('oh-chip">진입 검토', html)
 
     def test_stock_list_shows_ten_cards_and_says_ten(self):
         data, best, row = self.fixture()
@@ -207,6 +210,19 @@ class HomePageTests(unittest.TestCase):
         self.assertIn("오늘 볼 10개", page)
         self.assertEqual(page.count('<details class="oh-card"'), 10)
         self.assertIn("10위와 같은 점수인 종목이 2개 더", page)
+
+    def test_watch_list_hides_buy_words_and_drops_below_one_r(self):
+        data, best, row = self.fixture()
+        weak = dict(row, code="000099", name="앱클론", score=99, trade_plan={**row["trade_plan"], "rr1": 0.63, "status": "확인 대기"})
+        data["candidates"] = [row, weak]
+        page = home.home_html(data, {"kospi": {"D": {"rows": [{"time": "2026-12-15", "close": 100}, {"time": "2026-12-16", "close": 101}]}}}, {"days": {}, "summary": {}}, "kr", {"A": "눌림"})
+        self.assertNotIn("앱클론", page.split('id="oh-today"', 1)[1].split('id="oh-tools"', 1)[0])
+        self.assertIn("손익비 1:1에 못 미치는 1종목", page)
+        self.assertIn('href="#oh-market"', page)
+        self.assertLess(page.index('id="oh-market"'), page.index('id="oh-today"'))
+        self.assertLess(page.index('id="oh-today"'), page.index('id="oh-tools"'))
+        self.assertLess(page.index('id="oh-tools"'), page.index('id="oh-record"'))
+        self.assertIn("관찰", page)
 
     def test_screen_hides_trial_score_and_shows_what_each_shape_did(self):
         data, best, row = self.fixture()
@@ -251,17 +267,17 @@ class ReleaseFooterTests(unittest.TestCase):
     def test_oju_history_records_this_update_as_the_newest_revision(self):
         cfg = release_footer.HISTORY["oju"]
         newest = cfg["entries"][0]
-        self.assertEqual(cfg["revision"], 14)
-        self.assertEqual((newest[0], newest[1]), ("2026-12-20", "R14"))
-        self.assertIn("10개", newest[2])
-        self.assertIn("R13", [e[1] for e in cfg["entries"]])
-        self.assertIn("Revision 14", release_footer.block("oju"))
+        self.assertEqual(cfg["revision"], 15)
+        self.assertEqual((newest[0], newest[1]), ("2026-12-29", "R15"))
+        self.assertIn("1:1", newest[2])
+        self.assertIn("R14", [e[1] for e in cfg["entries"]])
+        self.assertIn("Revision 15", release_footer.block("oju"))
 
     def test_oco_history_records_the_main_screen_update(self):
         cfg = release_footer.HISTORY["oco"]
-        self.assertEqual(cfg["revision"], 13)
-        self.assertEqual(cfg["entries"][0][:2], ("2026-12-16", "R13"))
-        self.assertIn("오늘 볼 코인 10개", cfg["entries"][0][2])
+        self.assertEqual(cfg["revision"], 14)
+        self.assertEqual(cfg["entries"][0][:2], ("2026-12-29", "R14"))
+        self.assertIn("지지선", cfg["entries"][0][2])
 
 
 flat = lambda closes: dict.fromkeys(closes, 100.0)
