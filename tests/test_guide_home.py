@@ -92,7 +92,7 @@ def test_broken_guide_does_not_break_home(tmp_path):
         g.OUT = tmp_path
         assert g.center_gate() is None and "판단 보류" in o.guide_block()
         (tmp_path / "guide.json").write_text(json.dumps({"at": g.time.time() * 1000 - 1}), encoding="utf-8")
-        assert o.guide_block() == "" and g.center_gate() is None
+        assert "판단 알림" in o.guide_block() and g.center_gate() is None
     finally:
         g.OUT = old
 

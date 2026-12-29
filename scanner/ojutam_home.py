@@ -11,6 +11,7 @@ import re
 from datetime import date as Date
 from pathlib import Path
 
+import alert_home
 import ojutam_filter_ui as filter_ui
 import ojutam_skin  # noqa: E402
 import ojutam_money
@@ -351,7 +352,8 @@ def home_html(data: dict, frames: dict, signals: dict, market: str, names: dict,
     tools = f'<div class="oh-tools" id="oh-tools">{fold("이번 달 돈 나누기", money)}{fold("급락 되돌림", dip)}{filter_ui.calc_block(us, picks["light"] if picks else None)}</div>'
     record = f'<div class="oh-record" id="oh-record">{fold("모의 매매 성적", paper)}{fold("직전 기록과 달라진 점", change_block(change))}{fold("신호 성적표", score_block(performance(signals, market), market, names))}</div>'
     side = f'<aside class="oh-side"><div><a class="oh-cta" href="scan.html">전체 후보 {len(best)}종목 보기</a><a class="oh-tv" href="tv_watchlist.txt" download="ojutam_{market}_{data["market_date"]}.txt">관찰 {len(entries)}종목 트레이딩뷰 목록 받기</a></div><p class="oh-foot">차트 모양을 골라주는 탐색 도구예요. 매수·매도 추천이 아니며 투자 판단과 책임은 본인에게 있어요.</p></aside>'
-    return f'''{START}{CSS}<div class="oh" {attrs}><div class="oh-main">{nav}{market_block(data, frames, MARKETS[market]["indices"], market)}<section id="oh-hold" class="oh-hold" hidden></section>{five_block(best, data, change, us, names, performance(signals, market))}{picks_html}{us_html}{tools}{record}</div>{side}</div>{JS}{HOLD_JS}{END}'''
+    alerts = alert_home.block("oju", market)
+    return f'''{START}{CSS}<div class="oh" {attrs}><div class="oh-main">{nav}{market_block(data, frames, MARKETS[market]["indices"], market)}{alerts}<section id="oh-hold" class="oh-hold" hidden></section>{five_block(best, data, change, us, names, performance(signals, market))}{picks_html}{us_html}{tools}{record}</div>{side}</div>{JS}{HOLD_JS}{END}'''
 
 
 def place(text: str, block: str) -> str:
