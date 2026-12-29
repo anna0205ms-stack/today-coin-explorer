@@ -120,7 +120,7 @@ async function buildCoins(now = Date.now()) {
     const created = keepCreated(hist, id, now);
     const href = `${SITE.coin}#alert-${encodeURIComponent(id)}`;
     alerts.push(alertRow({ id, site: 'oco', market: c.ex === 'up' ? 'upbit' : 'binance', symbol: c.key, name: c.name, timeframe: '1d', ev, created, href, currency: c.cur }));
-    charts[id] = { ...chartPack(c.day, ev), name: c.name, symbol: c.key };
+    charts[id] = { ...chartPack(c.day, ev), name: c.name, symbol: c.key, timeframe: '1d' };
   }
   const payload = {
     version: 1,
@@ -202,7 +202,7 @@ async function buildStocks(now = Date.now()) {
         id, site: 'oju', market, symbol: cand.code, name: cand.name, timeframe: '1d', ev, created, href,
         currency: market === 'us' ? '$' : '원',
       }));
-      charts[id] = { ...chartPack(day, ev), name: cand.name, symbol: cand.code };
+      charts[id] = { ...chartPack(day, ev), name: cand.name, symbol: cand.code, timeframe: '1d' };
     }
   }
   const payload = {

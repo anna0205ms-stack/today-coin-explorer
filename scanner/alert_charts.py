@@ -51,6 +51,27 @@ def _fmt(v, kind):
     return f"{v:.4g}"
 
 
+def _when(ts, hourly=False):
+    dt = __import__("datetime").datetime.fromtimestamp(ts / 1000, __import__("datetime").timezone.utc)
+    return dt.strftime("%m/%d %H") if hourly else dt.strftime("%m/%d")
+
+
+def _hourly(bars, timeframe=None):
+    if timeframe in ("4h", "h4"):
+        return True
+    if len(bars) < 2:
+        return False
+    gap = abs(bars[1][0] - bars[0][0])
+    return 0 < gap < 20 * 3600 * 1000
+
+
+def _date_ticks(ax, bars, timeframe=None):
+    step = max(len(bars) // 5, 1)
+    hourly = _hourly(bars, timeframe)
+    ax.set_xticks(range(0, len(bars), step))
+    ax.set_xticklabels([_when(bars[i][0], hourly) for i in range(0, len(bars), step)])
+
+
 def _ma(closes, n):
     out = []
     for i in range(len(closes)):
@@ -99,13 +120,7 @@ def draw_market(src: Path, dest: Path) -> bool:
             s.set_visible(False)
         ax.tick_params(labelsize=7, colors=BOX, length=0)
         ax.grid(axis="y", color="#eceef2", lw=0.5)
-        step = max(len(bars) // 5, 1)
-        ax.set_xticks(range(0, len(bars), step))
-        labels = []
-        for i in range(0, len(bars), step):
-            t = bars[i][0]
-            labels.append(__import__("datetime").datetime.fromtimestamp(t / 1000, __import__("datetime").timezone.utc).strftime("%m/%d"))
-        ax.set_xticklabels(labels)
+        _date_ticks(ax, bars, "4h" if "4시간" in (panel.get("sub") or "") else "1d")
         ax.set_xlim(-1, len(bars) + 11)
         ax.legend(loc="lower left", fontsize=7, frameon=False, ncol=2, labelcolor=BOX)
     fig.suptitle(data.get("title") or "차트 감시 · 시장 3종", x=0.06, ha="left", fontsize=14, color=INK, y=0.995)
@@ -136,6 +151,7 @@ def draw_card(item: dict, dest: Path) -> None:
                 ax.axhline(y, color=col, lw=0.7, ls=(0, (3, 2)))
                 ax.text(len(bars) + 0.3, y, lab, va="center", fontsize=7, color=col)
         ax.set_xlim(-1, len(bars) + 8)
+        _date_ticks(ax, bars, item.get("timeframe"))
     for s in ax.spines.values():
         s.set_visible(False)
     ax.tick_params(labelsize=7, colors=BOX, length=0)

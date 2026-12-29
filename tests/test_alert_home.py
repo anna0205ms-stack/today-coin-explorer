@@ -80,5 +80,7 @@ def test_market_png_uses_site_box_not_forty_bar(tmp_path):
     assert c.draw_market(src, dest)
     assert dest.stat().st_size > 1000
     card = tmp_path / "card.png"
-    c.draw_card({"name": "이더리움", "symbol": "KRW-ETH", "bars": bars, "box": {"bottom": 100, "top": 160}, "entry": 120, "stop": 95, "target": 150, "grade": "B", "response": "2번째 저점 반전 확인, 절반만 진입 검토"}, card)
+    c.draw_card({"name": "이더리움", "symbol": "KRW-ETH", "bars": bars, "box": {"bottom": 100, "top": 160}, "entry": 120, "stop": 95, "target": 150, "grade": "B", "response": "2번째 저점 반전 확인, 절반만 진입 검토", "timeframe": "1d"}, card)
     assert card.stat().st_size > 1000
+    fig_labels = c._when(bars[0][0])
+    assert fig_labels[2] == "/" and fig_labels != "0"
