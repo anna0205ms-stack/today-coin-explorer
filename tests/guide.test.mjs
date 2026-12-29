@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { judge, record, settle, score, lightOf, gate, lineOf, supportOf, lowsOf, lowOf, highOf, DAY, H4, SET } from '../scanner/guide/judge.mjs';
+import { alignLevels, levelIssues, shown } from '../scanner/guide/levels.mjs';
 import { picture } from '../scanner/guide/picture.mjs';
 import { replay, stockToken, look, centerTrades, account } from '../scanner/guide/guide.mjs';
 
@@ -96,6 +97,14 @@ test('그림: 이름표가 서로 겹치지 않고 숫자가 깨지지 않는다
   y.slice(1).forEach((q, i) => assert.ok(q - y[i] >= 14.8)); assert.ok(y.every(q => q > 5 && q < 270));
 });
 test('주식 토큰만 뺀다', () => { assert.ok(stockToken('NVDABUSDT') && stockToken('SOXSBUSDT')); assert.ok(!stockToken('BNBUSDT') && !stockToken('SHIBUSDT') && !stockToken('ARBUSDT') && !stockToken('ETHUSDT')); });
+test('지지선은 가격 아래, 손절은 지키는 저점 아래, 매수점은 매도존 아래', () => {
+  const btc = alignLevels({ price: 49144.53, box: { bottom: 40832.87, top: 51100.24 }, buy: 42372.97, sell: 48020.03, bad: 39538.92, sup: { kind: '예전 지지대', bottom: 48387.5, top: 49612.5 } });
+  assert.deepEqual(levelIssues(btc), []); assert.ok(shown(btc).support < btc.price);
+  const eth = alignLevels({ price: 2130000, box: { bottom: 1744000, top: 2069000, ended: true }, buy: 2122200, bad: 2014732, sup: { kind: '예전 지지대', bottom: 2069800, top: 2122200 } });
+  assert.deepEqual(levelIssues(eth), []); assert.equal(shown(eth).highLabel, '예전 고점'); assert.ok(eth.bad < eth.sup.bottom);
+  const sol = alignLevels({ price: 59.54, box: { bottom: 52, top: 63.27 }, buy: 60.881625, sell: 59.889, bad: 57.63, sup: { kind: '예전 지지대', bottom: 59.378, top: 60.882 } });
+  assert.deepEqual(levelIssues(sol), []); assert.ok(sol.buy < sol.sell);
+});
 
 // 저점을 세는 시험용 봉. 가격 길을 따라 하루에 하나씩 만든다.
 const path = (...pts) => { const out = []; for (let k = 1; k < pts.length; k++) { const [n, to] = pts[k], from = pts[k - 1][1]; for (let i = 1; i <= n; i++) { const c = from + (to - from) * i / n; out.push(c); } } return out.map((c, i) => ({ t: i * 86400000, o: c, h: c + 1, l: c - 1, c, v: 1 })); };

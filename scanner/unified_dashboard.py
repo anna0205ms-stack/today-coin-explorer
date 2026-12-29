@@ -718,7 +718,7 @@ def training_page(key, basis):
 def my_assets():
     """내 종목(모든 코인 찾기와 저장) 화면 코드. 파일은 scanner/guide/coins.mjs가 outputs/coins에 둔다."""
     here=Path(__file__).parent/"guide"
-    version=hashlib.sha1((here/"my.mjs").read_bytes()+(here/"picture.mjs").read_bytes()).hexdigest()[:8]
+    version=hashlib.sha1((here/"my.mjs").read_bytes()+(here/"picture.mjs").read_bytes()+(here/"levels.mjs").read_bytes()).hexdigest()[:8]
     return f'<style>{(here/"my.css").read_text(encoding="utf-8")}</style><script type="module" src="coins/my.mjs?v={version}"></script>'
 
 

@@ -58,22 +58,144 @@ def when(ms) -> str:
     return f"{d.month}/{d.day} {d:%H:%M}"
 
 
+BUY, SELL = 0.15, 0.7  # scanner/guide/engine.mjs RULES 와 같아야 한다
+
+
+def support_role(v: dict):
+    price, sup, box = v.get("price"), v.get("sup"), v.get("box")
+    if not sup or price is None or sup.get("top") is None or sup.get("bottom") is None or sup.get("hide"):
+        return None
+    if price < sup["bottom"]:
+        return "broken"
+    if sup["top"] >= price:
+        return "testing"
+    if box and not box.get("ended") and box.get("top") is not None and sup["top"] > box["top"]:
+        return "resistance"
+    return "support"
+
+
+def protected_low(v: dict):
+    price, role = v.get("price"), support_role(v)
+    if role in ("support", "testing") and v["sup"]["bottom"] < price:
+        return v["sup"]["bottom"]
+    box = v.get("box") or {}
+    if box and not box.get("ended") and box.get("bottom") is not None:
+        return box["bottom"]
+    return None
+
+
+def align_levels(v: dict) -> dict:
+    """지지선·손절·매수점이 서로 모순되지 않게 고치거나 숨긴다. 스캐너 scanner/guide/levels.mjs 와 같은 규칙."""
+    if not v or v.get("price") is None:
+        return v
+    out = {**v, "box": dict(v["box"]) if v.get("box") else v.get("box"), "sup": dict(v["sup"]) if v.get("sup") else v.get("sup")}
+    price, box = out["price"], out.get("box")
+    if out.get("sup"):
+        out["sup"]["role"] = support_role(out)
+    if box and not box.get("ended") and box.get("top") is not None and box.get("bottom") is not None:
+        span, box_buy = box["top"] - box["bottom"], box["bottom"] + (box["top"] - box["bottom"]) * BUY
+        if out.get("sell") is not None and out.get("buy") is not None and out["buy"] >= out["sell"]:
+            out["buy"] = box_buy
+        if out.get("buy") is not None and out["buy"] > box["top"]:
+            out["buy"] = box_buy
+        if out.get("sell") is not None and out.get("buy") is not None and out["buy"] >= out["sell"]:
+            out["sell"] = box["bottom"] + span * SELL
+    floor = protected_low(out)
+    if out.get("bad") is not None and floor is not None and out["bad"] >= floor:
+        out["bad"] = floor * 0.995
+    if out.get("bad") is not None and out["bad"] >= price:
+        out["bad"] = None
+    issues = level_issues(out)
+    if "support>=price" in issues or "support>high" in issues:
+        if out.get("sup"):
+            out["sup"]["hide"] = True
+    if "stop>=low" in issues or "stop>=price" in issues:
+        out["bad"] = None
+    if "buy>=sell" in issues or "buy>high" in issues:
+        out["buy"] = None
+    return out
+
+
+def shown_levels(v: dict) -> dict:
+    aligned = align_levels(v)
+    return {**_shown_raw(aligned), "low_label": "예전 저점" if (aligned.get("box") or {}).get("ended") else "저점",
+            "high_label": "예전 고점" if (aligned.get("box") or {}).get("ended") else "고점", "v": aligned}
+
+
+def level_issues(v: dict) -> list:
+    return _issues_from_shown(_shown_raw(v))
+
+
+def _shown_raw(v: dict) -> dict:
+    price, box, role = v.get("price"), v.get("box") or {}, support_role(v)
+    ended = bool(box.get("ended"))
+    support = support_label = support_range = None
+    if role == "support":
+        support, support_label = v["sup"]["top"], "지지선"
+    elif role == "testing":
+        support = v["sup"]["bottom"] if price is not None and v["sup"]["bottom"] < price else None
+        support_label = "지지선" if support is not None else None
+        support_range = (v["sup"]["bottom"], v["sup"]["top"])
+    elif role == "broken":
+        support, support_label = v["sup"]["top"], "깨진 지지"
+    elif role == "resistance":
+        support, support_label = v["sup"]["top"], "저항"
+    return {
+        "price": price, "role": role, "ended": ended, "support": support, "support_label": support_label, "support_range": support_range,
+        "low": box.get("bottom"), "high": box.get("top"), "stop": v.get("bad"),
+        "buy": None if ended else v.get("buy"), "sell": None if ended else v.get("sell"), "floor": protected_low(v),
+    }
+
+
+def _issues_from_shown(d: dict) -> list:
+    issues = []
+    if d.get("support_label") == "지지선" and d.get("support") is not None and d.get("price") is not None and d["support"] >= d["price"]:
+        issues.append("support>=price")
+    if d.get("support_label") == "지지선" and d.get("support") is not None and d.get("high") is not None and not d.get("ended") and d["support"] > d["high"]:
+        issues.append("support>high")
+    if d.get("stop") is not None and d.get("price") is not None and d["stop"] >= d["price"]:
+        issues.append("stop>=price")
+    if d.get("stop") is not None and d.get("floor") is not None and d["stop"] >= d["floor"]:
+        issues.append("stop>=low")
+    if d.get("stop") is not None and d.get("low") is not None and not d.get("ended") and d["stop"] >= d["low"]:
+        issues.append("stop>=low")
+    if d.get("buy") is not None and d.get("sell") is not None and d["buy"] >= d["sell"]:
+        issues.append("buy>=sell")
+    if d.get("buy") is not None and d.get("high") is not None and not d.get("ended") and d["buy"] > d["high"]:
+        issues.append("buy>high")
+    if d.get("sell") is not None and d.get("low") is not None and not d.get("ended") and d["sell"] < d["low"]:
+        issues.append("sell<low")
+    return list(dict.fromkeys(issues))
+
+
 def points(v: dict, cur: str) -> str:
+    d = shown_levels(v)
+    v = d["v"]
     box = v.get("box")
     if not box:
-        return ""
-    rows = [("저점", box["bottom"], "g"), ("고점", box["top"], "r")] if box.get("ended") else [
-        ("저점", box["bottom"], "g"), ("매수점", v["buy"], "g"), ("매도존", v["sell"], "r"), ("고점", box["top"], "r")]
-    if v.get("half") == box["top"]:  # 바로 위 칸에 전고점으로 이미 나온다
-        rows = [r for r in rows if r[0] != "고점"]
-    if v.get("sup") and v["sup"]["kind"] != "박스 저점":
-        rows.insert(0, ("지지선", v["sup"]["top"], "b"))
+        rows = []
+    else:
+        rows = [(d["low_label"], d["low"], "g"), (d["high_label"], d["high"], "r")] if d["ended"] else [
+            (d["low_label"], d["low"], "g"), ("매수점", d["buy"], "g"), ("매도존", d["sell"], "r"), (d["high_label"], d["high"], "r")]
+        rows = [r for r in rows if r[1] is not None]
+        if v.get("half") == box.get("top"):  # 바로 위 칸에 전고점으로 이미 나온다
+            rows = [r for r in rows if r[0] not in ("고점", "예전 고점")]
+    if d["support_label"] and v.get("sup") and v["sup"].get("kind") != "박스 저점":
+        if d["support_range"] and d["role"] == "testing":
+            if d["support"] is not None:
+                rows.insert(0, ("지지선", d["support"], "b"))
+            if d["support_range"][1] < (v.get("price") or 0):
+                rows.insert(1 if d["support"] is not None else 0, ("지지 구간 위", d["support_range"][1], "b"))
+        elif d["support"] is not None:
+            rows.insert(0, (d["support_label"], d["support"], "b" if d["support_label"] == "지지선" else "r"))
     if v.get("line") is not None:  # 20일 평균선. 지금 위에 있으면 이 아래로 마감할 때 판다
         rows.append(("파는 선" if (v.get("price") or 0) >= v["line"] else "20일선", v["line"], "o"))
     if v.get("trendLine") is not None:
         rows.append(("50일선", v["trendLine"], "o"))
-    if v.get("bad") is not None:
-        rows.append(("틀린 가격", v["bad"], "p"))
+    if d["stop"] is not None:
+        rows.append(("틀린 가격", d["stop"], "p"))
+    if not rows:
+        return ""
     tail = {"매수점": " 아래", "매도존": " 위"}
     return '<dl class="gd-pt">' + "".join(f'<div class="{c}"><dt>{n}</dt><dd>{esc(price(p, cur))}{tail.get(n, "")}</dd></div>' for n, p, c in rows) + "</dl>"
 
@@ -102,7 +224,7 @@ def gauge(v: dict) -> str:
 
 
 def coin_card(c: dict, block: bool, past) -> str:
-    v, cur = c["v"], c["cur"]
+    v, cur = align_levels(c["v"]), c["cur"]
     name, tone, _ = VERDICT[v["verdict"]]
     if v["verdict"] in ("third", "skip") and v.get("low"):
         name = f'{v["low"]["n"]}번째 저점, 안 사기'
@@ -139,7 +261,7 @@ def coin_list(guide: dict, ex: str, past, hidden: bool, first: int = 6) -> str:
 
 
 def light_panel(guide: dict) -> str:
-    li, v, dom = guide["light"], guide["btc"], guide.get("dominance")
+    li, v, dom = guide["light"], align_levels(guide["btc"]), guide.get("dominance")
     lamps = "".join(f'<i class="{c}{" on" if li["color"] == c else ""}"></i>' for c in ("red", "yellow", "green"))
     side = ""
     if dom and dom.get("change") is not None:

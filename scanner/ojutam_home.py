@@ -20,6 +20,8 @@ OUT = ROOT / "outputs" / "ojutam"
 HORIZON = 10        # 성적을 재는 거래일 수
 TOP_N = 10          # 점수별 상위 몇 종목을 비교할지
 SHOW_N = 10         # 첫 화면 '오늘 볼 N개'에 보여줄 종목 수
+MIN_RR = 1.0        # 목록에 올리려면 1차 목표까지 손익비가 1:1 이상이어야 한다
+WATCH = {"진입 검토": "관찰", "진입가 대기": "자리 대기"}  # 구경용 목록에서는 매수처럼 읽히지 않게 부른다
 KEEP_DAYS = 16      # 종목별 기록을 남기는 날 수. 더 오래된 날은 평균만 남긴다.
 DESIGN = ("2026-10-29", "2026-12-11")  # 실험 점수를 만들 때 쓴 국장 기간. 성적 비교에서 뺀다.
 START, END = "<!-- OJUTAM-HOME:START -->", "<!-- OJUTAM-HOME:END -->"
@@ -157,7 +159,7 @@ def market_block(data: dict, frames: dict, names, market: str) -> str:
     where = "NASDAQ" if market == "us" else "KRX"
     scan = f"{where} {scanned:,}종목을 일봉으로 훑었어요" + (f" · 거래가 적은 {skipped}종목 제외" if skipped else "")
     line = " · ".join(f"{n} {v:,.2f} ({c:+.2f}%)" for n, v, c, _ in facts)
-    return (f'<section class="oh-hero {tone}"><img class="oh-cat" src="{base}{cat}" alt="숙돌이"><div class="oh-hero-text">'
+    return (f'<section id="oh-market" class="oh-hero {tone}"><img class="oh-cat" src="{base}{cat}" alt="숙돌이"><div class="oh-hero-text">'
             f'<p class="oh-day">{day_label(facts[0][3])} 시장</p><h2>{esc(title)}</h2><p>{esc(line)}</p><p>{note}</p></div>'
             f'<div class="oh-count"><b>{len(data["candidates"])}</b><span>개 차트 후보 발견</span><small>{esc(scan)}</small></div></section>')
 
@@ -193,21 +195,32 @@ TYPE_PAST = {
 }
 
 
+def watch_label(status: str) -> str:
+    return WATCH.get(status, status)
+
+
+def room_ok(row: dict) -> bool:
+    rr = (row.get("trade_plan") or {}).get("rr1")
+    return rr is not None and rr >= MIN_RR
+
+
 def card(row: dict, data: dict, prev: dict | None, us: bool, names: dict) -> str:
     plan, code = row["trade_plan"], row["code"]
-    status = plan["status"]
+    status = watch_label(plan["status"])
+    raw = plan["status"]
     if prev is None:
         diff, fresh = status, False
     elif code not in prev:
         diff, fresh = f"새로 발견 · {status}", True
-    elif prev[code]["st"] != status:
-        diff, fresh = f"{prev[code]['st']} → {status}", True
+    elif prev[code]["st"] != raw:
+        diff, fresh = f"{watch_label(prev[code]['st'])} → {status}", True
     else:
         diff, fresh = f"직전과 같음 · {status}", False
     bars = row["charts"]["day"]
     change = (float(bars[-1][4]) / float(bars[-2][4]) - 1) * 100
     past = TYPE_PAST["us" if us else "kr"]["types"].get(row["type"])
     rr = plan.get("rr1")
+    rr_txt = "-" if rr is None else f"{rr:.2f}R" + ("" if rr >= MIN_RR else " · 1:1 미만")
     symbol = f"{'NASDAQ' if us else 'KRX'}%3A{esc(code)}"
     unit = "" if us else "원"
     new = '<span class="oh-new">변화</span>' if fresh else ""
@@ -221,25 +234,28 @@ def card(row: dict, data: dict, prev: dict | None, us: bool, names: dict) -> str
     was = f'<div class="exp"><small>{row["type"]}형 과거, 10일 뒤 평균</small><b>{signed(past[0])}</b><small>100번 중 {past[1]}번 올랐어요</small></div>' if past else ""
     return f'''<details class="oh-card" data-st="{esc(status)}">{summary}<div class="oh-body"><p class="oh-diff1 {'fresh' if fresh else ''}">{esc(diff)}</p>
 {spark(row)}<p>{esc(row["reason"])}</p>
-<dl><div><dt>손절</dt><dd class="dn">{money(plan.get("stop"), us)}</dd></div><div><dt>1차 목표</dt><dd class="up">{money(plan.get("target1"), us)}</dd></div><div><dt>손익비</dt><dd>{"-" if rr is None else f"{rr:.2f}R"}</dd></div></dl>
+<dl><div><dt>손절</dt><dd class="dn">{money(plan.get("stop"), us)}</dd></div><div><dt>1차 목표</dt><dd class="up">{money(plan.get("target1"), us)}</dd></div><div><dt>손익비</dt><dd>{rr_txt}</dd></div></dl>
 <div class="oh-sc"><div><small>모양 점수</small><b>{row["score"]}</b></div>{was}</div>
 <div class="oh-act">{filter_ui.calc_button(row["name"], code, num(plan.get("current")), num(plan.get("stop")), "구경용")}<button type="button" data-home-star="{esc(code)}" data-snap="{star_snapshot(row, data)}" aria-pressed="false">☆ 추적하기</button><button type="button" class="buy" {buy}>샀어요</button><a href="https://www.tradingview.com/chart/?symbol={symbol}" target="_blank" rel="noopener">트레이딩뷰</a></div></div></details>'''
 
 
 def five_block(best: dict, data: dict, change: dict | None, us: bool, names: dict, perf: dict | None = None) -> str:
     prev = change["prev"] if change else None
-    rows = sorted(best.values(), key=lambda r: (-r["score"], r["code"]))
-    cards = "".join(card(r, data, prev, us, names) for r in rows[:SHOW_N]) or '<p class="oh-empty">오늘은 조건에 맞는 종목이 없어요.</p>'
+    kept = {c: r for c, r in best.items() if room_ok(r)}
+    skipped = len(best) - len(kept)
+    rows = sorted(kept.values(), key=lambda r: (-r["score"], r["code"]))
+    cards = "".join(card(r, data, prev, us, names) for r in rows[:SHOW_N]) or '<p class="oh-empty">오늘은 손익비 1:1 이상인 종목이 없어요.</p>'
     lost = f'<p><b class="dn">지금까지는 따라 샀으면 손해였어요.</b> {perf["days"]}일치 기록에서 {HORIZON}거래일 뒤 평균 {signed(perf["old"])}. 구경용으로만 보세요.</p>' if perf and perf["days"] and perf["old"] < 0 else ""
-    extra = sum(1 for r in rows[SHOW_N:] if rows[SHOW_N - 1]["score"] == r["score"])
+    extra = sum(1 for r in rows[SHOW_N:] if rows and rows[min(SHOW_N, len(rows)) - 1]["score"] == r["score"]) if len(rows) >= SHOW_N else 0
     tie = f'<p class="oh-more">{SHOW_N}위와 같은 점수인 종목이 {extra}개 더 있어요. <a href="scan.html">전체 후보에서 보기</a></p>' if extra else ""
-    return f'''<section class="oh-five"><div class="oh-head"><div><h2>오늘 볼 {SHOW_N}개 <span class="oh-tag">구경용</span></h2><p>차트 모양이 또렷한 순서예요. 줄을 누르면 차트와 계획이 펼쳐져요. 매수 신호가 아니에요.</p>{lost}</div></div><div class="oh-grid">{cards}</div>{tie}</section>'''
+    skip = f'<p class="oh-more">손익비 1:1에 못 미치는 {skipped}종목은 이 목록에서 뺐어요. <a href="scan.html">전체 후보에서 보기</a></p>' if skipped else ""
+    return f'''<section class="oh-five" id="oh-today"><div class="oh-head"><div><h2>오늘 볼 {SHOW_N}개 <span class="oh-tag">구경용</span></h2><p>차트 모양이 또렷한 순서예요. 줄을 누르면 차트와 계획이 펼쳐져요. 매수 신호가 아니에요. 이름표는 모양 상태이고, 사라는 뜻이 아니에요.</p>{lost}</div></div><div class="oh-grid">{cards}</div>{tie}{skip}</section>'''
 
 
 def change_block(change: dict | None) -> str:
     if not change:
         return ""
-    cells = ((change["up"], "진입 검토로 올라옴", "up"), (change["down"], "진입 검토에서 내려감", "dn"), (change["new"], "새로 발견", ""), (change["out"], "후보에서 빠짐", "mute"))
+    cells = ((change["up"], "관찰로 올라옴", "up"), (change["down"], "관찰에서 내려감", "dn"), (change["new"], "새로 발견", ""), (change["out"], "후보에서 빠짐", "mute"))
     body = "".join(f'<div><b class="{c}">{n}</b><span>{t}</span></div>' for n, t, c in cells)
     return f'<section><h2>직전 기록과 달라진 점</h2><p class="oh-note">{day_label(change["date"])} 스캔과 비교했어요.</p><div class="oh-diff">{body}</div></section>'
 
@@ -280,7 +296,10 @@ body{background:radial-gradient(circle at 8% -8%,#15694d 0,transparent 36%),radi
 .oh-card>summary{display:grid;grid-template-columns:auto minmax(0,1.7fr) auto auto auto 20px;gap:6px 14px;align-items:center;padding:12px 14px;min-height:60px;cursor:pointer;list-style:none}.oh-card>summary::-webkit-details-marker{display:none}.oh-card>summary::after{content:"";width:9px;height:9px;border-right:2.5px solid var(--mute);border-bottom:2.5px solid var(--mute);transform:rotate(45deg);justify-self:center;transition:transform .15s}.oh-card[open]>summary::after{transform:rotate(-135deg)}.oh-card>summary:focus-visible{outline:3px solid var(--sun);outline-offset:2px;border-radius:12px}
 .oh-chip{padding:4px 11px;border-radius:999px;background:var(--c);color:#06241b;font-size:12.5px;font-weight:800;white-space:nowrap}.oh-nm{display:grid;min-width:0}.oh-nm b{font-size:17px;line-height:1.3;overflow-wrap:anywhere}.oh-nm i{font-style:normal;font-size:12.5px;color:var(--mute)}.oh-pxl{display:grid;justify-items:end;white-space:nowrap}.oh-pxl b{font-size:16px}.oh-pxl em{font-style:normal;font-size:13px;font-weight:700}.oh-tg{display:grid;white-space:nowrap;font-size:13px}.oh-tg i{font-style:normal;font-weight:700}.oh-pt{display:flex;align-items:baseline;gap:2px;justify-content:end}.oh-pt b{font-size:22px;font-weight:900}.oh-pt small{color:var(--mute);font-size:12px}.oh-new{position:absolute;top:-9px;left:16px;padding:1px 9px;border-radius:999px;background:var(--sun);color:#2a2200;font-size:11px;font-weight:900}
 .oh-body{display:grid;gap:12px;padding:0 16px 16px}.oh-diff1{font-size:13px;color:var(--mute)}.oh-diff1.fresh{color:var(--sun);font-weight:700}
-.oh-card[data-st="확인 대기"]{--c:var(--sun)}.oh-card[data-st="진입가 대기"]{--c:var(--sky)}.oh-card[data-st="추격 금지"],.oh-card[data-st="구조 무효"]{--c:var(--coral)}.oh-card[data-st="새 구조 대기"]{--c:#c9a6ff}
+.oh-card[data-st="확인 대기"]{--c:var(--sun)}.oh-card[data-st="진입가 대기"],.oh-card[data-st="자리 대기"]{--c:var(--sky)}.oh-card[data-st="관찰"]{--c:var(--mint)}.oh-card[data-st="추격 금지"],.oh-card[data-st="구조 무효"]{--c:var(--coral)}.oh-card[data-st="새 구조 대기"]{--c:#c9a6ff}
+.oh-jump{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 4px}.oh-jump a{min-height:36px;display:inline-flex;align-items:center;padding:0 12px;border:1.5px solid var(--line);border-radius:999px;color:var(--mute);font-size:13px;font-weight:700;text-decoration:none}.oh-jump a:hover{color:var(--ink);border-color:var(--mint)}
+.oh-fold{border:2px solid var(--line);border-radius:18px;background:var(--card);padding:0 16px 4px}.oh-fold>summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:800;font-size:16px;list-style:none}.oh-fold>summary::-webkit-details-marker{display:none}.oh-fold>summary::after{content:"펼치기";margin-left:auto;color:var(--mute);font-size:12px;font-weight:700}.oh-fold[open]>summary::after{content:"접기"}.oh-fold>.om,.oh-fold>section,.oh-fold>.oh-perf{border:0;padding-left:0;padding-right:0;background:transparent}
+.oh-tools,.oh-record{display:grid;gap:12px}
 .oh-spark{display:block;width:100%;height:76px;border-radius:12px;background:#0a2c22}.oh-spark path{fill:none;stroke:#f4fff8;stroke-width:2;vector-effect:non-scaling-stroke}.oh-spark line{stroke-dasharray:3 3;vector-effect:non-scaling-stroke}.oh-spark .t{stroke:var(--mint)}.oh-spark .s{stroke:var(--coral)}.oh-body>p{font-size:14px;line-height:1.5;color:#e2f5ea}
 .oh dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;margin:auto 0 0}.oh dt{font-size:12px;color:var(--mute)}.oh dd{margin:0;font-size:16px;font-weight:800}
 .oh-sc{display:grid;grid-template-columns:1fr 1fr;gap:8px}.oh-sc div{padding:10px 12px;border-radius:14px;background:var(--c);color:#06241b}.oh-sc small{display:block;font-size:12px;font-weight:700;opacity:.8}.oh-sc b{font-size:26px;line-height:1.1;font-weight:900}.oh-sc .exp{background:transparent;color:var(--ink);border:2px dashed var(--line)}
@@ -307,17 +326,32 @@ root.addEventListener('click',e=>{const star=e.target.closest('[data-home-star]'
 HOLD_JS = "<script>" + (Path(__file__).parent / "ojutam_home_hold.js").read_text(encoding="utf-8") + "</script>"
 
 
+def fold(title: str, body: str, open_: bool = False) -> str:
+    if not body:
+        return ""
+    return f'<details class="oh-fold"{" open" if open_ else ""}><summary>{title}</summary>{body}</details>'
+
+
 def home_html(data: dict, frames: dict, signals: dict, market: str, names: dict, picks: dict | None = None, split: dict | None = None) -> str:
     us = market == "us"
     best = best_by_code(data["candidates"])
     change = changes(signals, data["market_date"])
-    entries = [r for r in best.values() if r["trade_plan"]["status"] == ENTRY]
+    entries = [r for r in best.values() if r["trade_plan"]["status"] == ENTRY and room_ok(r)]
     prices = {c: {"n": r["name"], "p": r["trade_plan"].get("current")} for c, r in best.items()}
     if picks:
         prices.update(picks["prices"])
     days = f' data-days="{",".join(picks["days"])}"' if picks else ""
     attrs = f'data-day="{esc(data["market_date"])}" data-prices="{esc(json.dumps(prices, ensure_ascii=False, separators=(",", ":")))}"{days}'
-    return f'''{START}{CSS}<div class="oh" {attrs}><div class="oh-main">{market_block(data, frames, MARKETS[market]["indices"], market)}<section id="oh-hold" class="oh-hold" hidden></section>{ojutam_money.money_block(picks["money"]) if picks and picks.get("money") else ""}{filter_ui.dip_block(picks["dip"]) if picks and picks.get("dip") else ""}{filter_ui.picks_block(picks) if picks else ""}{filter_ui.us_block(split) if us else ""}{five_block(best, data, change, us, names, performance(signals, market))}{filter_ui.calc_block(us, picks["light"] if picks else None)}</div><aside class="oh-side">{filter_ui.paper_block(picks["paper"], picks.get("money")) if picks else ""}{change_block(change)}{score_block(performance(signals, market), market, names)}<div><a class="oh-cta" href="scan.html">전체 후보 {len(best)}종목 보기</a><a class="oh-tv" href="tv_watchlist.txt" download="ojutam_{market}_{data["market_date"]}.txt">진입 검토 {len(entries)}종목 트레이딩뷰 목록 받기</a></div><p class="oh-foot">차트 모양을 골라주는 탐색 도구예요. 매수·매도 추천이 아니며 투자 판단과 책임은 본인에게 있어요.</p></aside></div>{JS}{HOLD_JS}{END}'''
+    nav = '<nav class="oh-jump" aria-label="화면 바로가기"><a href="#oh-market">시장</a><a href="#oh-today">오늘 후보</a><a href="#oh-tools">도구</a><a href="#oh-record">기록</a></nav>'
+    money = ojutam_money.money_block(picks["money"]) if picks and picks.get("money") else ""
+    dip = filter_ui.dip_block(picks["dip"]) if picks and picks.get("dip") else ""
+    picks_html = filter_ui.picks_block(picks) if picks else ""
+    us_html = filter_ui.us_block(split) if us else ""
+    paper = filter_ui.paper_block(picks["paper"], picks.get("money")) if picks else ""
+    tools = f'<div class="oh-tools" id="oh-tools">{fold("이번 달 돈 나누기", money)}{fold("급락 되돌림", dip)}{filter_ui.calc_block(us, picks["light"] if picks else None)}</div>'
+    record = f'<div class="oh-record" id="oh-record">{fold("모의 매매 성적", paper)}{fold("직전 기록과 달라진 점", change_block(change))}{fold("신호 성적표", score_block(performance(signals, market), market, names))}</div>'
+    side = f'<aside class="oh-side"><div><a class="oh-cta" href="scan.html">전체 후보 {len(best)}종목 보기</a><a class="oh-tv" href="tv_watchlist.txt" download="ojutam_{market}_{data["market_date"]}.txt">관찰 {len(entries)}종목 트레이딩뷰 목록 받기</a></div><p class="oh-foot">차트 모양을 골라주는 탐색 도구예요. 매수·매도 추천이 아니며 투자 판단과 책임은 본인에게 있어요.</p></aside>'
+    return f'''{START}{CSS}<div class="oh" {attrs}><div class="oh-main">{nav}{market_block(data, frames, MARKETS[market]["indices"], market)}<section id="oh-hold" class="oh-hold" hidden></section>{five_block(best, data, change, us, names, performance(signals, market))}{picks_html}{us_html}{tools}{record}</div>{side}</div>{JS}{HOLD_JS}{END}'''
 
 
 def place(text: str, block: str) -> str:
@@ -333,7 +367,7 @@ def place(text: str, block: str) -> str:
 
 
 def tv_watchlist(best: dict, us: bool) -> str:
-    rows = sorted((r for r in best.values() if r["trade_plan"]["status"] == ENTRY), key=lambda r: -r["score"])
+    rows = sorted((r for r in best.values() if r["trade_plan"]["status"] == ENTRY and room_ok(r)), key=lambda r: -r["score"])
     return ",".join(f"{'NASDAQ' if us else 'KRX'}:{r['code']}" for r in rows)
 
 

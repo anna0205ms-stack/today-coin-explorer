@@ -31,7 +31,7 @@ def attrs(market: str) -> str:
 
 
 def assets(market: str) -> str:
-    version = hashlib.sha1((GUIDE / "my.mjs").read_bytes() + (GUIDE / "picture.mjs").read_bytes()).hexdigest()[:8]
+    version = hashlib.sha1((GUIDE / "my.mjs").read_bytes() + (GUIDE / "picture.mjs").read_bytes() + (GUIDE / "levels.mjs").read_bytes()).hexdigest()[:8]
     return f'<style>{(GUIDE / "my.css").read_text(encoding="utf-8")}</style><script type="module" src="{"../" if market == "us" else ""}my/my.mjs?v={version}"></script>'
 
 
@@ -63,7 +63,7 @@ def patch(text: str, name: str, market: str) -> str:
 
 def main() -> None:
     (OUT / "my").mkdir(parents=True, exist_ok=True)
-    for f in ("my.mjs", "picture.mjs"):
+    for f in ("my.mjs", "picture.mjs", "levels.mjs"):
         shutil.copyfile(GUIDE / f, OUT / "my" / f)
     n = 0
     for market, folder in (("kr", OUT), ("us", OUT / "us")):

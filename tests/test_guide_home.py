@@ -106,6 +106,34 @@ def test_binance_scan_is_locked_by_center():
     assert b.apply_gate({"type": "A", "pattern_action": "진입 검토"}, locked)["action"] == "시장 대기"
 
 
+def test_support_inside_the_zone_is_not_shown_above_price():
+    v = {"verdict": "hot", "why": "이유", "price": 49144.53, "box": {"kind": "초기", "bottom": 40832.87, "top": 51100.24},
+         "buy": 42372.97, "sell": 48020.03, "bad": 39538.92, "sup": {"kind": "예전 지지대", "bottom": 48387.5, "top": 49612.5}}
+    html = g.points(v, "$")
+    assert "지지선" in html and "$48,388" in html
+    assert "$49,613" not in html
+    assert g.level_issues(g.align_levels(v)) == []
+    shown = g.shown_levels(v)
+    assert shown["support"] < v["price"]
+
+
+def test_ended_box_relabels_high_low_and_keeps_stop_under_support():
+    v = {"verdict": "wait", "why": "이유", "price": 2130000, "box": {"kind": "초기", "bottom": 1744000, "top": 2069000, "ended": True},
+         "buy": 2122200, "sell": None, "bad": 2014732, "sup": {"kind": "예전 지지대", "bottom": 2069800, "top": 2122200}}
+    html = g.points(v, "원")
+    assert "예전 고점" in html and "예전 저점" in html
+    assert "지지선" in html and "2,122,200원" in html
+    assert "틀린 가격" in html
+    assert g.level_issues(g.align_levels(v)) == []
+
+
+def test_live_guide_json_has_no_level_contradictions():
+    guide = json.loads((Path(__file__).resolve().parents[1] / "outputs" / "guide" / "guide.json").read_text(encoding="utf-8"))
+    rows = [guide["btc"], *[c["v"] for c in guide["coins"]]]
+    for v in rows:
+        assert g.level_issues(g.align_levels(v)) == [], v.get("price")
+
+
 def test_low_count_and_half_sell_price():
     low = {"price": 90.0, "n": 3, "now": True, "near": True, "stop": True}
     out = g.block(sample(coins=[coin("third", low=low, half=130.0), coin("skip", low=low, half=None, line=95.0)]), PAST, NOW)
