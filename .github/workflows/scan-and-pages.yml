@@ -72,9 +72,9 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      should_run: ${{ steps.guard.outputs.should_run }}
+      slot: ${{ steps.guard.outputs.slot }}
     steps:
       - uses: actions/checkout@v4
       - name: 이번 4시간봉 실행 여부 확인
@@ -159,15 +159,61 @@ jobs:
         if: steps.guard.outputs.should_run == 'true'
         with:
           path: outputs
+
+  # deploy-pages는 업로드 직후 같은 job에서 아티팩트 목록을 조회하면
+  # 방금 올린 github-pages를 못 찾는 경우가 있다(actions/deploy-pages#451).
+  # 업로드 job이 끝난 뒤 배포하고, 목록이 늦으면 잠시 기다렸다가 다시 시도한다.
+  deploy:
+    needs: scan
+    if: needs.scan.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url || steps.deployment_final.outputs.page_url }}
+    steps:
       - name: Deploy dashboard
-        if: steps.guard.outputs.should_run == 'true'
         id: deployment
+        continue-on-error: true
         uses: actions/deploy-pages@v4
-      - name: 게시 성공 봉 완료 처리
-        if: steps.guard.outputs.should_run == 'true'
+      - name: Pages 아티팩트 반영 대기
+        if: steps.deployment.outcome == 'failure'
         run: |
-          python scanner/schedule_guard.py mark --slot "${{ steps.guard.outputs.slot }}"
+          echo "첫 Pages 배포가 실패했습니다. 아티팩트 목록이 늦게 보이면 잠시 후 다시 시도합니다."
+          sleep 20
+      - name: Deploy dashboard retry
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Pages 아티팩트 반영 재대기
+        if: steps.deployment.outcome == 'failure' && steps.deployment_retry.outcome == 'failure'
+        run: |
+          echo "두 번째 Pages 배포도 실패했습니다. 마지막으로 한 번 더 시도합니다."
+          sleep 45
+      - name: Deploy dashboard final retry
+        id: deployment_final
+        if: steps.deployment.outcome == 'failure' && steps.deployment_retry.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+      - name: Pages 배포 실패 안내
+        if: always() && steps.deployment.outcome != 'success' && steps.deployment_retry.outcome != 'success' && steps.deployment_final.outcome != 'success'
+        run: |
+          echo "::error::GitHub Pages 배포에 실패했습니다. 스캔 결과 파일은 저장됐을 수 있습니다. 아티팩트 조회가 계속 비면 잠시 뒤 워크플로를 다시 실행하세요."
+          exit 1
+      - uses: actions/checkout@v4
+        if: steps.deployment.outcome == 'success' || steps.deployment_retry.outcome == 'success' || steps.deployment_final.outcome == 'success'
+      - name: 스캔 커밋 반영
+        if: steps.deployment.outcome == 'success' || steps.deployment_retry.outcome == 'success' || steps.deployment_final.outcome == 'success'
+        run: |
+          git fetch origin "${{ github.ref_name }}"
+          git checkout "${{ github.ref_name }}"
+          git pull --ff-only origin "${{ github.ref_name }}"
+      - name: 게시 성공 봉 완료 처리
+        if: steps.deployment.outcome == 'success' || steps.deployment_retry.outcome == 'success' || steps.deployment_final.outcome == 'success'
+        run: |
+          git config user.name "UPBIT Scanner"
+          git config user.email "scanner@users.noreply.github.com"
+          python scanner/schedule_guard.py mark --slot "${{ needs.scan.outputs.slot }}"
           git add history/schedule_state.json
-          git diff --cached --quiet || git commit -m "schedule: ${{ steps.guard.outputs.slot }} 완료"
+          git diff --cached --quiet || git commit -m "schedule: ${{ needs.scan.outputs.slot }} 완료"
           git pull --rebase -X theirs origin main
           git push
