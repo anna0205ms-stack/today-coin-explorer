@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import alert_home  # noqa: E402
 import guide_home  # noqa: E402
 import ojutam_home as home  # noqa: E402
 
@@ -197,10 +198,15 @@ def hold_back(rows: list[dict], gate) -> list[dict]:
 def guide_block() -> str:
     """길라잡이에 문제가 있어도 오늘 볼 코인 목록은 그대로 나오게 한다."""
     try:
-        return guide_home.block()
+        guide = guide_home.block()
     except Exception as e:  # noqa: BLE001
         print(f"길라잡이 화면 건너뜀: {type(e).__name__} {e}")
-        return ""
+        guide = ""
+    try:
+        return guide + alert_home.block("oco")
+    except Exception as e:  # noqa: BLE001
+        print(f"판단 알림 화면 건너뜀: {type(e).__name__} {e}")
+        return guide
 
 
 def main() -> int:

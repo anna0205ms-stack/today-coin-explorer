@@ -26,6 +26,10 @@ on:
       - "scanner/apply_space_header.py"
       - "scanner/add_explorer_switch.py"
       - "scanner/oco_home.py"
+      - "scanner/alert_home.py"
+      - "scanner/alert_home.js"
+      - "scanner/alert_home.css"
+      - "scanner/alert_charts.py"
       - "scanner/guide/**"
       - "scanner/guide_home.py"
       - "scanner/guide_home.css"
@@ -78,6 +82,10 @@ jobs:
         if: steps.guard.outputs.should_run == 'true'
         with:
           python-version: "3.12"
+      - if: steps.guard.outputs.should_run == 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+          pip install -r scanner/requirements.txt
       - name: Scan BINANCE Spot USDT A–H
         if: steps.guard.outputs.should_run == 'true'
         env:
@@ -88,6 +96,8 @@ jobs:
         if: steps.guard.outputs.should_run == 'true'
         run: |
           timeout 240 node scanner/guide/coins.mjs bn || echo "모든 코인 목록 건너뜀(지난 목록으로 배포됩니다)"
+          node scanner/guide/alerts.mjs coins || echo "판단 알림 건너뜀"
+          python scanner/alert_charts.py coins || echo "판단 알림 그림 건너뜀"
           python scanner_binance/render_dashboard.py
           python scanner/market_dashboard_v4.py
           python scanner/dashboard_asset_inliner.py
@@ -104,7 +114,7 @@ jobs:
         run: |
           git config user.name "BINANCE Scanner"
           git config user.email "binance-scanner@users.noreply.github.com"
-          git add -A outputs/binance history/binance
+          git add -A outputs/binance outputs/alerts history/binance history/alerts_coin.json
           git diff --cached --quiet || git commit -m "binance scan: $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')"
           # Other renderers may touch Upbit files; keep this Binance commit isolated.
           git stash push --include-untracked -m "binance generated unrelated files" || true

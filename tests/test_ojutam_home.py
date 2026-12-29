@@ -267,17 +267,17 @@ class ReleaseFooterTests(unittest.TestCase):
     def test_oju_history_records_this_update_as_the_newest_revision(self):
         cfg = release_footer.HISTORY["oju"]
         newest = cfg["entries"][0]
-        self.assertEqual(cfg["revision"], 15)
-        self.assertEqual((newest[0], newest[1]), ("2026-12-29", "R15"))
-        self.assertIn("1:1", newest[2])
-        self.assertIn("R14", [e[1] for e in cfg["entries"]])
-        self.assertIn("Revision 15", release_footer.block("oju"))
+        self.assertEqual(cfg["revision"], 16)
+        self.assertEqual((newest[0], newest[1]), ("2026-12-30", "R16"))
+        self.assertIn("판단 알림", newest[2])
+        self.assertIn("R15", [e[1] for e in cfg["entries"]])
+        self.assertIn("Revision 16", release_footer.block("oju"))
 
     def test_oco_history_records_the_main_screen_update(self):
         cfg = release_footer.HISTORY["oco"]
-        self.assertEqual(cfg["revision"], 14)
-        self.assertEqual(cfg["entries"][0][:2], ("2026-12-29", "R14"))
-        self.assertIn("지지선", cfg["entries"][0][2])
+        self.assertEqual(cfg["revision"], 15)
+        self.assertEqual(cfg["entries"][0][:2], ("2026-12-30", "R15"))
+        self.assertIn("판단 알림", cfg["entries"][0][2])
 
 
 flat = lambda closes: dict.fromkeys(closes, 100.0)

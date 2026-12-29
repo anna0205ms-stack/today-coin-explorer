@@ -37,6 +37,10 @@ on:
       - "scanner/apply_space_header.py"
       - "scanner/add_explorer_switch.py"
       - "scanner/oco_home.py"
+      - "scanner/alert_home.py"
+      - "scanner/alert_home.js"
+      - "scanner/alert_home.css"
+      - "scanner/alert_charts.py"
       - "scanner/guide/**"
       - "scanner/guide_home.py"
       - "scanner/guide_home.css"
@@ -94,7 +98,9 @@ jobs:
           python-version: "3.12"
           cache: pip
       - if: steps.guard.outputs.should_run == 'true'
-        run: pip install -r scanner/requirements.txt
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+          pip install -r scanner/requirements.txt
       - name: Scan A/B/C
         if: steps.guard.outputs.should_run == 'true'
         run: python scanner/box_screener.py
@@ -117,6 +123,9 @@ jobs:
           python scanner/global_market_data.py
           node scanner/guide/guide.mjs || echo "길라잡이 건너뜀(9시간이 지나면 신호등이 판단 보류로 바뀝니다)"
           timeout 420 node scanner/guide/coins.mjs up || echo "모든 코인 목록 건너뜀(지난 목록으로 배포됩니다)"
+          node scanner/guide/alert_backtest.mjs coin || echo "판단 알림 과거 성적 건너뜀"
+          node scanner/guide/alerts.mjs coins || echo "판단 알림 건너뜀"
+          python scanner/alert_charts.py coins || echo "판단 알림 그림 건너뜀"
           python scanner/market_regime.py
           python scanner/btc_scenario.py
           python scanner/upbit_market_breadth.py
@@ -148,7 +157,7 @@ jobs:
         run: |
           git config user.name "UPBIT Scanner"
           git config user.email "scanner@users.noreply.github.com"
-          git add history/snapshots.json history/global_market_snapshots.json history/watchlist.json history/btc_scenario_history.json outputs/
+          git add history/snapshots.json history/global_market_snapshots.json history/watchlist.json history/btc_scenario_history.json history/alerts_coin.json outputs/
           if [ -f history/notification_state.json ]; then git add history/notification_state.json; fi
           git diff --cached --quiet || git commit -m "scan: $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')"
           git pull --rebase -X theirs origin main

@@ -16,6 +16,11 @@ on:
       - "scanner/ojutam_session.py"
       - "scanner/krx_close.py"
       - "scanner/ojutam_home.py"
+      - "scanner/alert_home.py"
+      - "scanner/alert_home.js"
+      - "scanner/alert_home.css"
+      - "scanner/alert_charts.py"
+      - "scanner/guide/**"
       - "scanner/ojutam_picks.py"
       - "scanner/ojutam_filter_ui.py"
       - "scanner/ojutam_skin.py"
@@ -64,7 +69,9 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install stock scanner dependencies
-        run: pip install pandas numpy requests pyarrow yfinance
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+          pip install pandas numpy requests pyarrow yfinance matplotlib
       - name: Scan KRX daily A-F and render OJUTAM
         id: krx
         continue-on-error: true
@@ -84,6 +91,10 @@ jobs:
         run: python scanner/ojutam_us_daily.py
       - name: Add trade tracker, tracker charts, switches, market holidays, and release footer
         run: |
+          python scanner/ojutam_home.py
+          node scanner/guide/alert_backtest.mjs stock || echo "판단 알림 과거 성적 건너뜀"
+          node scanner/guide/alerts.mjs stocks || echo "판단 알림 건너뜀"
+          python scanner/alert_charts.py stocks || echo "판단 알림 그림 건너뜀"
           python scanner/ojutam_home.py
           python scanner/ojutam_trade_tracker_ui.py
           python scanner/ojutam_my.py
@@ -162,7 +173,7 @@ jobs:
           set -e
           git config user.name "OJUTAM Scanner"
           git config user.email "ojutam-scanner@users.noreply.github.com"
-          git add outputs/ojutam/ history/ojutam_paper.json history/ojutam_snapshots.json history/ojutam_us_snapshots.json history/ojutam_signals.json history/ojutam_us_signals.json
+          git add outputs/ojutam/ history/ojutam_paper.json history/ojutam_snapshots.json history/ojutam_us_snapshots.json history/ojutam_signals.json history/ojutam_us_signals.json history/alerts_stock.json
           if git diff --cached --quiet; then
             echo "No OJUTAM output changes"
           else
