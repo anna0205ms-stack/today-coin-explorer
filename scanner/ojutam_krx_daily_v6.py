@@ -34,8 +34,47 @@ def dl(symbol,interval,period):
     except Exception as e:print('tf',symbol,interval,e);return []
 
 
+def _naver_daily(symbol):
+    """야후 지수 일봉이 늦으면 네이버 마감 일봉으로 빠진 거래일만 이어 붙인다."""
+    name={'^KS11':'KOSPI','^KQ11':'KOSDAQ'}.get(symbol)
+    if not name:
+        return []
+    from datetime import datetime
+    import requests
+    import ojutam_krx_source as krx_source
+    now=datetime.now(krx_source.KST)
+    end=now.strftime('%Y%m%d')
+    url=('https://api.finance.naver.com/siseJson.naver'
+         f'?symbol={name}&requestType=1&startTime=20240101&endTime={end}&timeframe=day')
+    try:
+        text=requests.get(url,timeout=30,headers=krx_source.UA).text
+    except Exception as exc:
+        print('naver index', name, exc)
+        return []
+    out=[]
+    for match in krx_source._NAVER_ROW.finditer(text):
+        day,o,h,l,c,_v=match.groups()
+        if now.strftime('%H:%M') < '16:00' and day >= end:
+            continue
+        stamp=f'{day[:4]}-{day[4:6]}-{day[6:]}'
+        out.append({'time':stamp,'open':float(o),'high':float(h),'low':float(l),'close':float(c)})
+    return out
+
+
+def _merge_daily(rows, symbol):
+    fresh=_naver_daily(symbol)
+    if not fresh:
+        return rows
+    have={str(row.get('time'))[:10] for row in rows}
+    last=max(have) if have else ''
+    extra=[row for row in fresh if row['time'] not in have and row['time'] > last]
+    if extra:
+        print(f'index {symbol} daily appended', extra[-1]['time'], 'from naver')
+    return rows + extra
+
+
 def tf(symbol):
-    m15=dl(symbol,'15m','60d');h1=dl(symbol,'60m','730d');d1=dl(symbol,'1d','2y');w1=dl(symbol,'1wk','10y');h4=[]
+    m15=dl(symbol,'15m','60d');h1=dl(symbol,'60m','730d');d1=_merge_daily(dl(symbol,'1d','2y'), symbol);w1=dl(symbol,'1wk','10y');h4=[]
     if h1:
         f=pd.DataFrame(h1);f['dt']=pd.to_datetime(f['time'],unit='s');f=f.set_index('dt')
         z=f.resample('4h').agg({'open':'first','high':'max','low':'min','close':'last'}).dropna()
